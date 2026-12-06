@@ -1,0 +1,1837 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minecraft Command & NBT Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        mc: {
+                            dark: '#0f1115',
+                            panel: '#181b21',
+                            border: '#2a2f3a',
+                            accent: '#10b981', // Emerald green
+                            accentHover: '#059669',
+                            text: '#e2e8f0',
+                            muted: '#94a3b8'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-mc-dark text-mc-text font-sans antialiased min-h-screen flex flex-col selection:bg-mc-accent selection:text-white">
+
+    <!-- 상단 헤더 -->
+    <header class="bg-mc-panel border-b border-mc-border sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center space-x-3">
+                <div class="w-8 h-8 rounded-lg bg-mc-accent/20 border border-mc-accent/40 flex items-center justify-center text-mc-accent font-mono font-bold text-sm">
+                    /_
+                </div>
+                <div>
+                    <h1 class="text-base font-bold text-white tracking-tight">MC Command &amp; NBT Studio</h1>
+                    <p class="text-xs text-mc-muted hidden sm:block">Java Edition 전체 명령어 및 NBT / 데이터 컴포넌트 생성기</p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-3">
+                <!-- NBT / 명령어 레퍼런스 모달 버튼 -->
+                <button onclick="openReferenceModal()" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-mc-dark hover:bg-mc-border text-mc-text border border-mc-border transition-colors flex items-center space-x-1.5">
+                    <svg class="w-4 h-4 text-mc-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
+                    </svg>
+                    <span>전체 명령어 &amp; NBT 사전</span>
+                </button>
+
+                <!-- 버전 및 문법 모드 선택 -->
+                <div class="flex items-center space-x-2 bg-mc-dark p-1 rounded-lg border border-mc-border">
+                    <button id="btn-ver-legacy" onclick="setSyntaxMode('legacy')" class="px-3 py-1.5 text-xs font-medium rounded-md transition-colors bg-mc-panel text-white shadow-sm">
+                        1.13 ~ 1.20.4 (NBT)
+                    </button>
+                    <button id="btn-ver-modern" onclick="setSyntaxMode('modern')" class="px-3 py-1.5 text-xs font-medium rounded-md transition-colors text-mc-muted hover:text-white">
+                        1.20.5+ (Components)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 컨텐츠 영역 -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- 좌측 사이드바: 명령어 카테고리 및 선택 -->
+        <aside class="lg:col-span-3 space-y-4">
+            <div class="bg-mc-panel border border-mc-border rounded-xl p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-mc-muted">전체 명령어 목록</label>
+                    <span id="cmd-total-count" class="text-[11px] font-mono text-mc-accent">0개</span>
+                </div>
+                
+                <!-- 명령어 검색 -->
+                <div class="relative mb-3">
+                    <input type="text" id="cmd-search" placeholder="명령어 또는 설명 검색..." 
+                        class="w-full bg-mc-dark border border-mc-border rounded-lg pl-9 pr-3 py-2 text-sm text-white placeholder-mc-muted focus:outline-none focus:border-mc-accent transition-colors">
+                    <svg class="w-4 h-4 text-mc-muted absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                    </svg>
+                </div>
+
+                <!-- 명령어 목록 -->
+                <div id="command-list" class="space-y-1 max-h-[340px] lg:max-h-[540px] overflow-y-auto pr-1">
+                    <!-- JS로 동적 렌더링 -->
+                </div>
+            </div>
+
+            <!-- 프리셋 패널 -->
+            <div class="bg-mc-panel border border-mc-border rounded-xl p-4">
+                <label class="block text-xs font-semibold uppercase tracking-wider text-mc-muted mb-3">빠른 프리셋</label>
+                <div class="space-y-2">
+                    <button onclick="loadPreset('god_sword')" class="w-full text-left px-3 py-2 rounded-lg bg-mc-dark hover:bg-mc-border/50 border border-mc-border text-xs transition-colors flex justify-between items-center">
+                        <span>전설의 네더라이트 검</span>
+                        <span class="text-mc-accent font-mono">/give</span>
+                    </button>
+                    <button onclick="loadPreset('boss_zombie')" class="w-full text-left px-3 py-2 rounded-lg bg-mc-dark hover:bg-mc-border/50 border border-mc-border text-xs transition-colors flex justify-between items-center">
+                        <span>커스텀 보스 좀비</span>
+                        <span class="text-mc-accent font-mono">/summon</span>
+                    </button>
+                    <button onclick="loadPreset('speed_effect')" class="w-full text-left px-3 py-2 rounded-lg bg-mc-dark hover:bg-mc-border/50 border border-mc-border text-xs transition-colors flex justify-between items-center">
+                        <span>무한 신속 버프</span>
+                        <span class="text-mc-accent font-mono">/effect</span>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- 중앙 & 우측: 명령어 빌더 및 실시간 출력 -->
+        <section class="lg:col-span-9 space-y-6">
+            
+            <!-- 실시간 결과 출력창 -->
+            <div class="bg-mc-panel border border-mc-border rounded-xl p-5 shadow-lg">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-mc-accent"></span>
+                        <h2 class="text-sm font-semibold text-white">생성된 명령어</h2>
+                        <span id="char-count" class="text-xs font-mono text-mc-muted bg-mc-dark px-2 py-0.5 rounded border border-mc-border">0 자</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button onclick="resetCurrentForm()" class="px-3 py-1.5 text-xs font-medium text-mc-muted hover:text-white bg-mc-dark hover:bg-mc-border rounded-lg border border-mc-border transition-colors">
+                            초기화
+                        </button>
+                        <button onclick="copyCommand()" class="px-4 py-1.5 text-xs font-semibold text-white bg-mc-accent hover:bg-mc-accentHover rounded-lg shadow transition-colors flex items-center space-x-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
+                            </svg>
+                            <span>명령어 복사</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 명령어 텍스트 박스 -->
+                <div class="relative">
+                    <textarea id="output-command" rows="3" readonly
+                        class="w-full bg-mc-dark border border-mc-border rounded-lg p-3.5 font-mono text-sm text-emerald-400 focus:outline-none resize-y leading-relaxed"></textarea>
+                </div>
+                <p id="cmd-warning" class="hidden mt-2 text-xs text-amber-400">
+                    주의: 명령어 길이가 256자를 초과했습니다. 일반 채팅창 대신 명령 블록(Command Block)을 사용해야 합니다.
+                </p>
+            </div>
+
+            <!-- 동적 인자(Arguments) 및 NBT 빌더 폼 -->
+            <div class="bg-mc-panel border border-mc-border rounded-xl p-5">
+                <div class="border-b border-mc-border pb-4 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h3 id="current-cmd-title" class="text-lg font-bold text-white font-mono">/give</h3>
+                        <p id="current-cmd-desc" class="text-xs text-mc-muted mt-0.5">플레이어에게 특정 아이템과 NBT 데이터를 지급합니다.</p>
+                    </div>
+                    <span id="current-cmd-syntax" class="text-xs font-mono text-mc-muted bg-mc-dark px-2.5 py-1 rounded border border-mc-border">
+                        /give &lt;대상&gt; &lt;아이템&gt; [개수]
+                    </span>
+                </div>
+
+                <!-- 기본 인자 컨테이너 -->
+                <div id="dynamic-args-container" class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                    <!-- JS로 동적 렌더링 -->
+                </div>
+
+                <!-- NBT / 데이터 컴포넌트 빌더 섹션 -->
+                <div id="nbt-builder-section" class="border-t border-mc-border pt-5">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h4 id="nbt-section-title" class="text-sm font-semibold text-white">NBT 태그 편집기</h4>
+                            <p class="text-xs text-mc-muted">아이템, 엔티티, 블록의 세부 속성을 시각적으로 추가하거나 직접 SNBT를 입력하세요.</p>
+                        </div>
+                    </div>
+
+                    <!-- 시각적 NBT 빌더 탭 & 컨텐츠 -->
+                    <div id="visual-nbt-container" class="space-y-4">
+                        <!-- JS로 동적 렌더링 (아이템 NBT / 엔티티 NBT / 범용 커스텀 NBT) -->
+                    </div>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- 토스트 알림 컨테이너 -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
+
+    <!-- 전체 명령어 및 NBT 태그 사전 모달 -->
+    <div id="reference-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-mc-panel border border-mc-border rounded-2xl w-full max-w-5xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <!-- 모달 헤더 -->
+            <div class="px-6 py-4 border-b border-mc-border flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg font-bold text-white">마인크래프트 Java Edition 명령어 및 NBT 태그 백과</h2>
+                    <p class="text-xs text-mc-muted mt-0.5">원하는 NBT 스니펫이나 명령어를 클릭하면 복사되거나 현재 빌더에 즉시 병합됩니다.</p>
+                </div>
+                <button onclick="closeReferenceModal()" class="p-2 text-mc-muted hover:text-white rounded-lg hover:bg-mc-dark">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- 모달 탭 및 검색 -->
+            <div class="px-6 py-3 bg-mc-dark/50 border-b border-mc-border flex flex-wrap items-center justify-between gap-3">
+                <div class="flex space-x-2">
+                    <button id="tab-nbt-ref" onclick="switchRefTab('nbt')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-mc-accent text-white">NBT 태그 &amp; 컴포넌트 목록</button>
+                    <button id="tab-cmd-ref" onclick="switchRefTab('cmd')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-mc-dark text-mc-muted hover:text-white border border-mc-border">모든 명령어 구문표</button>
+                </div>
+                <input type="text" id="ref-search" placeholder="태그명, 설명, 명령어 검색..." 
+                    class="w-full sm:w-64 bg-mc-dark border border-mc-border rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-mc-accent">
+            </div>
+
+            <!-- 모달 본문 -->
+            <div id="ref-modal-body" class="p-6 overflow-y-auto space-y-4 flex-grow">
+                <!-- JS 렌더링 -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 상태 관리 및 데이터 정의
+        // ==========================================
+        let syntaxMode = 'legacy'; // 'legacy' (1.13~1.20.4 NBT) | 'modern' (1.20.5+ Data Components)
+        let selectedCmdKey = 'give';
+
+        // 핵심 빌더 지원 명령어 정의
+        const CORE_COMMANDS = {
+            give: {
+                name: '/give',
+                desc: '플레이어에게 아이템과 커스텀 NBT/컴포넌트를 지급합니다.',
+                syntax: '/give <대상> <아이템>[NBT] [개수]',
+                nbtType: 'item',
+                args: [
+                    { id: 'target', label: '대상 선택자 (Target)', type: 'selector', default: '@p', placeholder: '@p, @a, @s 또는 닉네임' },
+                    { id: 'item', label: '아이템 ID', type: 'text', default: 'minecraft:diamond_sword', placeholder: '예: minecraft:netherite_sword', datalist: 'items' },
+                    { id: 'count', label: '개수 (Count)', type: 'number', default: '1', min: 1, max: 6400 }
+                ]
+            },
+            summon: {
+                name: '/summon',
+                desc: '지정된 좌표에 엔티티(몹, 투사체, 디스플레이 등)를 소환합니다.',
+                syntax: '/summon <엔티티> [좌표] [NBT]',
+                nbtType: 'entity',
+                args: [
+                    { id: 'entity', label: '엔티티 ID', type: 'text', default: 'minecraft:zombie', placeholder: '예: minecraft:creeper, minecraft:armor_stand', datalist: 'entities' },
+                    { id: 'pos', label: '소환 좌표 (X Y Z)', type: 'text', default: '~ ~ ~', placeholder: '예: ~ ~1 ~ 또는 100 64 -200' }
+                ]
+            },
+            setblock: {
+                name: '/setblock',
+                desc: '특정 좌표의 블록을 변경하고 블록 엔티티 NBT를 설정합니다.',
+                syntax: '/setblock <좌표> <블록>[NBT] [모드]',
+                nbtType: 'block',
+                args: [
+                    { id: 'pos', label: '대상 좌표 (X Y Z)', type: 'text', default: '~ ~ ~', placeholder: '~ ~ ~' },
+                    { id: 'block', label: '블록 ID (상태 포함 가능)', type: 'text', default: 'minecraft:chest[facing=north]', placeholder: '예: minecraft:spawner, minecraft:command_block', datalist: 'blocks' },
+                    { id: 'mode', label: '설치 모드', type: 'select', default: 'replace', options: ['replace', 'destroy', 'keep'] }
+                ]
+            },
+            fill: {
+                name: '/fill',
+                desc: '두 좌표 사이의 직육면체 영역을 지정한 블록으로 채웁니다.',
+                syntax: '/fill <시작좌표> <끝좌표> <블록> [모드]',
+                nbtType: 'none',
+                args: [
+                    { id: 'from', label: '시작 좌표 (X1 Y1 Z1)', type: 'text', default: '~ ~ ~' },
+                    { id: 'to', label: '끝 좌표 (X2 Y2 Z2)', type: 'text', default: '~5 ~5 ~5' },
+                    { id: 'block', label: '채울 블록 ID', type: 'text', default: 'minecraft:stone', datalist: 'blocks' },
+                    { id: 'mode', label: '채우기 모드', type: 'select', default: 'replace', options: ['replace', 'destroy', 'hollow', 'keep', 'outline'] }
+                ]
+            },
+            effect: {
+                name: '/effect',
+                desc: '엔티티에게 상태 효과(포션 버프/디버프)를 부여하거나 제거합니다.',
+                syntax: '/effect give <대상> <효과> [시간] [강도] [입자숨김]',
+                nbtType: 'none',
+                args: [
+                    { id: 'action', label: '동작', type: 'select', default: 'give', options: ['give', 'clear'] },
+                    { id: 'target', label: '대상 선택자', type: 'selector', default: '@p' },
+                    { id: 'effect', label: '상태 효과 ID', type: 'text', default: 'minecraft:speed', datalist: 'effects' },
+                    { id: 'seconds', label: '지속 시간 (초 또는 infinite)', type: 'text', default: '60' },
+                    { id: 'amplifier', label: '증폭 강도 (0 = 1레벨)', type: 'number', default: '1', min: 0, max: 255 },
+                    { id: 'hideParticles', label: '입자 숨기기', type: 'select', default: 'false', options: ['false', 'true'] }
+                ]
+            },
+            execute: {
+                name: '/execute',
+                desc: '조건부 실행, 위치 변경, 대상 변경 등 고급 명령어 파이프라인을 구성합니다.',
+                syntax: '/execute as <대상> at @s if <조건> run <명령어>',
+                nbtType: 'none',
+                args: [
+                    { id: 'asTarget', label: '실행 주체 (as)', type: 'selector', default: '@a' },
+                    { id: 'atTarget', label: '실행 위치 (at)', type: 'text', default: '@s', placeholder: '비워두면 생략' },
+                    { id: 'conditionType', label: '조건 유형 (선택)', type: 'select', default: 'none', options: ['none', 'if entity', 'unless entity', 'if block', 'if score'] },
+                    { id: 'conditionArg', label: '조건 상세 값', type: 'text', default: '', placeholder: '예: @s[nbt={SelectedItem:{id:"minecraft:stick"}}]' },
+                    { id: 'runCmd', label: '실행할 하위 명령어 (run)', type: 'text', default: 'say 조건이 충족되었습니다!' }
+                ]
+            },
+            data: {
+                name: '/data',
+                desc: '블록, 엔티티, 스토리지의 NBT 데이터를 조회하거나 수정(merge)합니다.',
+                syntax: '/data <동작> <대상유형> <대상> [NBT/경로]',
+                nbtType: 'raw',
+                args: [
+                    { id: 'action', label: '동작', type: 'select', default: 'merge', options: ['merge', 'get', 'remove', 'modify'] },
+                    { id: 'targetType', label: '대상 유형', type: 'select', default: 'entity', options: ['entity', 'block', 'storage'] },
+                    { id: 'target', label: '대상 (선택자 또는 좌표)', type: 'text', default: '@e[type=zombie,limit=1]' }
+                ]
+            },
+            tp: {
+                name: '/tp',
+                desc: '엔티티를 특정 좌표나 다른 엔티티의 위치로 텔레포트시킵니다.',
+                syntax: '/tp <대상> <목적지>',
+                nbtType: 'none',
+                args: [
+                    { id: 'target', label: '이동할 대상', type: 'selector', default: '@p' },
+                    { id: 'destination', label: '목적지 (좌표 또는 대상)', type: 'text', default: '0 100 0', placeholder: '예: ~ ~10 ~ 또는 PlayerName' }
+                ]
+            },
+            gamemode: {
+                name: '/gamemode',
+                desc: '플레이어의 게임 모드를 변경합니다.',
+                syntax: '/gamemode <모드> [대상]',
+                nbtType: 'none',
+                args: [
+                    { id: 'mode', label: '게임 모드', type: 'select', default: 'creative', options: ['survival', 'creative', 'adventure', 'spectator'] },
+                    { id: 'target', label: '대상 플레이어', type: 'selector', default: '@s' }
+                ]
+            },
+            title: {
+                name: '/title',
+                desc: '화면 중앙에 큰 타이틀이나 서브타이틀 JSON 텍스트를 출력합니다.',
+                syntax: '/title <대상> <위치> <JSON텍스트>',
+                nbtType: 'none',
+                args: [
+                    { id: 'target', label: '대상 플레이어', type: 'selector', default: '@a' },
+                    { id: 'location', label: '표시 위치', type: 'select', default: 'title', options: ['title', 'subtitle', 'actionbar', 'clear', 'reset'] },
+                    { id: 'text', label: '표시할 문구', type: 'text', default: '새로운 챕터 시작' },
+                    { id: 'color', label: '텍스트 색상', type: 'select', default: 'gold', options: ['white', 'gold', 'red', 'green', 'aqua', 'yellow', 'light_purple', 'gray'] },
+                    { id: 'bold', label: '굵게 (Bold)', type: 'select', default: 'true', options: ['true', 'false'] }
+                ]
+            },
+            scoreboard: {
+                name: '/scoreboard',
+                desc: '점수판 목표(Objective)를 생성하거나 플레이어 점수를 조작합니다.',
+                syntax: '/scoreboard objectives/players ...',
+                nbtType: 'none',
+                args: [
+                    { id: 'category', label: '분류', type: 'select', default: 'objectives', options: ['objectives', 'players'] },
+                    { id: 'subAction', label: '세부 동작', type: 'select', default: 'add', options: ['add', 'remove', 'setdisplay', 'set', 'add (점수)', 'get'] },
+                    { id: 'targetOrName', label: '목표 이름 또는 대상', type: 'text', default: 'kills' },
+                    { id: 'extra', label: '기준(Criterion) 또는 값', type: 'text', default: 'totalKillCount', placeholder: 'dummy, deathCount, 또는 숫자' }
+                ]
+            }
+        };
+
+        // Java Edition 전체 명령어 목록 (나머지 모든 명령어 자동 생성용 데이터베이스)
+        const ALL_OTHER_COMMANDS = [
+            { cmd: 'advancement', syntax: '/advancement <grant|revoke> <대상> <everything|only|from|through|until> [발전과제]', desc: '플레이어의 발전 과제(도전 과제)를 달성시키거나 회수합니다.', defArgs: 'grant @p everything' },
+            { cmd: 'attribute', syntax: '/attribute <대상> <속성> <get|base|modifier> ...', desc: '엔티티의 기본 속성(체력, 공격력, 크기 등)을 조회하거나 수정합니다.', defArgs: '@p minecraft:generic.max_health base set 40' },
+            { cmd: 'ban', syntax: '/ban <대상> [사유]', desc: '플레이어를 서버 차단 목록에 추가합니다.', defArgs: 'PlayerName 규칙 위반' },
+            { cmd: 'ban-ip', syntax: '/ban-ip <IP주소|대상> [사유]', desc: '특정 IP 주소를 서버에서 차단합니다.', defArgs: '127.0.0.1' },
+            { cmd: 'banlist', syntax: '/banlist [ips|players]', desc: '서버의 차단된 플레이어 또는 IP 목록을 확인합니다.', defArgs: 'players' },
+            { cmd: 'bossbar', syntax: '/bossbar <add|get|list|remove|set> <ID> [이름/속성]', desc: '화면 상단에 표시되는 커스텀 보스 체력바를 생성하고 제어합니다.', defArgs: 'add custom:boss "보스 체력"' },
+            { cmd: 'clear', syntax: '/clear [대상] [아이템] [최대개수]', desc: '플레이어의 인벤토리에서 특정 아이템 또는 전체 아이템을 제거합니다.', defArgs: '@p minecraft:dirt 64' },
+            { cmd: 'clone', syntax: '/clone <시작좌표> <끝좌표> <목적지좌표> [마스크모드] [복제모드]', desc: '지정한 영역의 블록 구조를 다른 위치로 복제합니다.', defArgs: '~ ~ ~ ~5 ~5 ~5 ~10 ~ ~ replace normal' },
+            { cmd: 'damage', syntax: '/damage <대상> <피해량> [피해유형] [at <좌표>|by <엔티티>]', desc: '대상 엔티티에게 지정된 유형의 피해를 입힙니다.', defArgs: '@p 5 minecraft:magic' },
+            { cmd: 'datapack', syntax: '/datapack <enable|disable|list> [이름]', desc: '월드 내 데이터 팩을 활성화하거나 비활성화합니다.', defArgs: 'list' },
+            { cmd: 'debug', syntax: '/debug <start|stop|function>', desc: '디버그 프로파일링 세션을 시작하거나 중지합니다.', defArgs: 'start' },
+            { cmd: 'defaultgamemode', syntax: '/defaultgamemode <survival|creative|adventure|spectator>', desc: '신규 접속 플레이어의 기본 게임 모드를 설정합니다.', defArgs: 'survival' },
+            { cmd: 'deop', syntax: '/deop <대상>', desc: '플레이어의 서버 관리자(OP) 권한을 회수합니다.', defArgs: 'PlayerName' },
+            { cmd: 'difficulty', syntax: '/difficulty [peaceful|easy|normal|hard]', desc: '월드의 난이도를 변경하거나 현재 난이도를 조회합니다.', defArgs: 'hard' },
+            { cmd: 'enchant', syntax: '/enchant <대상> <마법ID> [레벨]', desc: '대상이 손에 들고 있는 아이템에 마법을 부여합니다.', defArgs: '@p minecraft:sharpness 5' },
+            { cmd: 'experience', syntax: '/experience <add|set|query> <대상> <수치> [levels|points]', desc: '플레이어에게 경험치 포인트나 레벨을 지급합니다. (/xp 동일)', defArgs: 'add @p 10 levels' },
+            { cmd: 'fillbiome', syntax: '/fillbiome <시작좌표> <끝좌표> <바이옴> [replace <필터>]', desc: '지정한 3차원 영역의 바이옴(생물 군계)을 변경합니다.', defArgs: '~ ~ ~ ~16 ~16 ~16 minecraft:cherry_grove' },
+            { cmd: 'forceload', syntax: '/forceload <add|remove|query> <from> [to]', desc: '플레이어가 없어도 청크가 언로드되지 않도록 강제 로딩합니다.', defArgs: 'add ~ ~' },
+            { cmd: 'function', syntax: '/function <함수ID> [if|unless ...|with ...]', desc: '데이터 팩에 정의된 mcfunction 스크립트를 실행합니다.', defArgs: 'namespace:my_function' },
+            { cmd: 'gamerule', syntax: '/gamerule <규칙이름> [값]', desc: '월드의 게임 규칙(인벤토리 유지, 몹 그리핑 등)을 설정합니다.', defArgs: 'keepInventory true' },
+            { cmd: 'help', syntax: '/help [명령어]', desc: '사용 가능한 명령어 목록과 구문 도움말을 출력합니다.', defArgs: '' },
+            { cmd: 'item', syntax: '/item <replace|modify> <block|entity> <대상> <슬롯> ...', desc: '블록이나 엔티티의 특정 인벤토리 슬롯 아이템을 교체하거나 수정합니다.', defArgs: 'replace entity @p armor.head with minecraft:carved_pumpkin 1' },
+            { cmd: 'jfr', syntax: '/jfr <start|stop>', desc: 'Java Flight Recorder 성능 프로파일링을 시작하거나 중지합니다.', defArgs: 'start' },
+            { cmd: 'kick', syntax: '/kick <대상> [사유]', desc: '지정한 플레이어를 서버에서 강제 퇴장시킵니다.', defArgs: 'PlayerName 자리 비움' },
+            { cmd: 'kill', syntax: '/kill [대상]', desc: '지정한 엔티티를 즉시 사망(제거)시킵니다.', defArgs: '@e[type=item]' },
+            { cmd: 'list', syntax: '/list [uuids]', desc: '현재 서버에 접속 중인 플레이어 목록을 표시합니다.', defArgs: 'uuids' },
+            { cmd: 'locate', syntax: '/locate <structure|biome|poi> <ID>', desc: '가장 가까운 구조물, 바이옴, 관심 지점(POI)의 좌표를 찾습니다.', defArgs: 'structure minecraft:ancient_city' },
+            { cmd: 'loot', syntax: '/loot <give|insert|spawn|replace> ... <fish|loot|kill|mine> ...', desc: '전리품 테이블(Loot Table)에서 생성된 아이템을 지급하거나 드롭합니다.', defArgs: 'give @p loot minecraft:chests/end_city_treasure' },
+            { cmd: 'me', syntax: '/me <행동메시지>', desc: '자신의 닉네임과 함께 행동 묘사 메시지를 채팅에 출력합니다.', defArgs: '모험을 떠납니다.' },
+            { cmd: 'msg', syntax: '/msg <대상> <메시지>', desc: '특정 플레이어에게 귓속말을 보냅니다. (/tell, /w 동일)', defArgs: 'PlayerName 안녕하세요!' },
+            { cmd: 'op', syntax: '/op <대상>', desc: '플레이어에게 서버 관리자(OP) 권한을 부여합니다.', defArgs: 'PlayerName' },
+            { cmd: 'pardon', syntax: '/pardon <대상>', desc: '차단된 플레이어의 밴을 해제합니다.', defArgs: 'PlayerName' },
+            { cmd: 'pardon-ip', syntax: '/pardon-ip <IP주소>', desc: '차단된 IP 주소의 밴을 해제합니다.', defArgs: '127.0.0.1' },
+            { cmd: 'particle', syntax: '/particle <파티클ID> [좌표] [델타] [속도] [개수] [force|normal] [대상]', desc: '지정한 위치에 파티클(입자 효과)을 생성합니다.', defArgs: 'minecraft:flame ~ ~1 ~ 0.5 0.5 0.5 0.01 50 normal' },
+            { cmd: 'perf', syntax: '/perf <start|stop>', desc: '10초간 서버 성능 메트릭을 수집하여 zip 파일로 저장합니다.', defArgs: 'start' },
+            { cmd: 'place', syntax: '/place <feature|jigsaw|structure|template> <ID> [좌표]', desc: '지정한 좌표에 구조물, 지형 지물, 직소 퍼즐, 구조물 템플릿을 배치합니다.', defArgs: 'structure minecraft:village_plains ~ ~ ~' },
+            { cmd: 'playsound', syntax: '/playsound <소리ID> <음원채널> <대상> [좌표] [볼륨] [피치] [최소볼륨]', desc: '플레이어에게 마인크래프트 효과음 또는 배경음을 재생합니다.', defArgs: 'minecraft:entity.ender_dragon.growl master @a ~ ~ ~ 1 1' },
+            { cmd: 'publish', syntax: '/publish [allowCommands] [gamemode] [port]', desc: '싱글플레이 월드를 로컬 네트워크(LAN) 서버로 엽니다.', defArgs: 'true creative 25565' },
+            { cmd: 'random', syntax: '/random <value|roll> <범위> [시퀀스ID]', desc: '지정된 범위 내에서 난수를 생성하거나 주사위 결과를 출력합니다.', defArgs: 'value 1..100' },
+            { cmd: 'recipe', syntax: '/recipe <give|take> <대상> <레시피ID|*>', desc: '플레이어의 제작법 책에 레시피를 해금하거나 회수합니다.', defArgs: 'give @p *' },
+            { cmd: 'reload', syntax: '/reload', desc: '월드의 데이터 팩과 전리품 테이블, 함수를 다시 불러옵니다.', defArgs: '' },
+            { cmd: 'return', syntax: '/return <값|fail|run ...>', desc: '함수(mcfunction) 실행을 즉시 종료하고 반환 값을 전달합니다.', defArgs: '1' },
+            { cmd: 'ride', syntax: '/ride <대상> <mount <탈것>|dismount>', desc: '엔티티를 다른 엔티티 위에 탑승시키거나 하차시킵니다.', defArgs: '@p mount @e[type=horse,limit=1,sort=nearest]' },
+            { cmd: 'rotate', syntax: '/rotate <대상> <회전각|facing ...>', desc: '엔티티가 바라보는 시선 방향(Yaw, Pitch)을 회전시킵니다.', defArgs: '@p 0 0' },
+            { cmd: 'save-all', syntax: '/save-all [flush]', desc: '서버의 모든 월드 데이터를 디스크에 즉시 저장합니다.', defArgs: 'flush' },
+            { cmd: 'save-off', syntax: '/save-off', desc: '서버의 월드 자동 저장 기능을 비활성화합니다.', defArgs: '' },
+            { cmd: 'save-on', syntax: '/save-on', desc: '서버의 월드 자동 저장 기능을 활성화합니다.', defArgs: '' },
+            { cmd: 'say', syntax: '/say <메시지>', desc: '서버 전체 채팅창에 공지 메시지를 전송합니다.', defArgs: '서버 공지사항입니다.' },
+            { cmd: 'schedule', syntax: '/schedule <function <함수> <시간> [append|replace]|clear <함수>>', desc: '일정 시간(틱/초/일) 후에 데이터 팩 함수를 예약 실행합니다.', defArgs: 'function namespace:delayed_task 20t replace' },
+            { cmd: 'seed', syntax: '/seed', desc: '현재 월드의 시드(Seed) 번호를 출력합니다.', defArgs: '' },
+            { cmd: 'setidletimeout', syntax: '/setidletimeout <분>', desc: '움직임이 없는 플레이어를 자동 추방할 대기 시간(분)을 설정합니다.', defArgs: '15' },
+            { cmd: 'setworldspawn', syntax: '/setworldspawn [좌표] [각도]', desc: '월드의 기본 스폰 지점을 설정합니다.', defArgs: '~ ~ ~ 0' },
+            { cmd: 'spawnpoint', syntax: '/spawnpoint [대상] [좌표] [각도]', desc: '특정 플레이어의 개인 리스폰 지점을 설정합니다.', defArgs: '@p ~ ~ ~ 0' },
+            { cmd: 'spectate', syntax: '/spectate [대상엔티티] [관전자]', desc: '관전자 모드의 플레이어가 특정 엔티티의 시점으로 관전하게 합니다.', defArgs: '@e[type=zombie,limit=1] @p' },
+            { cmd: 'spreadplayers', syntax: '/spreadplayers <중심XZ> <최소거리> <최대반경> [under <최대Y>] <팀유지> <대상>', desc: '엔티티들을 지정한 반경 내 지면에 무작위로 흩뿌립니다.', defArgs: '~ ~ 10 100 false @a' },
+            { cmd: 'stop', syntax: '/stop', desc: '월드를 저장하고 멀티플레이어 서버를 안전하게 종료합니다.', defArgs: '' },
+            { cmd: 'stopsound', syntax: '/stopsound <대상> [음원채널] [소리ID]', desc: '플레이어에게 재생 중인 특정 소리 또는 모든 소리를 중지합니다.', defArgs: '@a master' },
+            { cmd: 'tag', syntax: '/tag <대상> <add|remove|list> [태그이름]', desc: '엔티티에 스코어보드 태그를 추가, 제거 또는 조회합니다.', defArgs: '@p add quest_cleared' },
+            { cmd: 'team', syntax: '/team <add|empty|join|leave|list|modify|remove> <팀이름> [옵션]', desc: '팀을 생성하고 팀원 관리, 아군 공격(friendlyFire), 이름표 색상 등을 설정합니다.', defArgs: 'add red "레드팀"' },
+            { cmd: 'teammsg', syntax: '/teammsg <메시지>', desc: '자신이 속한 팀원들에게만 팀 채팅 메시지를 보냅니다. (/tm 동일)', defArgs: '집결하세요!' },
+            { cmd: 'teleport', syntax: '/teleport <대상> <목적지> [회전각]', desc: '/tp와 동일하며 엔티티를 지정 위치로 순간이동시킵니다.', defArgs: '@p ~ ~10 ~' },
+            { cmd: 'tell', syntax: '/tell <대상> <메시지>', desc: '특정 플레이어에게 귓속말을 보냅니다. (/msg, /w 동일)', defArgs: '@p 비밀 메시지' },
+            { cmd: 'tellraw', syntax: '/tellraw <대상> <JSON텍스트>', desc: '클릭 이벤트, 호버 툴팁 등이 포함된 서식 있는 JSON 메시지를 출력합니다.', defArgs: '@a {"text":"[클릭하여 이동]","color":"green","bold":true,"clickEvent":{"action":"run_command","value":"/spawn"}}' },
+            { cmd: 'tick', syntax: '/tick <query|rate|step|sprint|freeze|unfreeze> [값]', desc: '게임의 틱 속도(기본 20 TPS)를 조절하거나 시간을 정지/가속합니다.', defArgs: 'rate 40' },
+            { cmd: 'time', syntax: '/time <add|query|set> <값|day|noon|night|midnight>', desc: '월드의 게임 내 시간을 설정하거나 경과 시간을 조회합니다.', defArgs: 'set day' },
+            { cmd: 'transfer', syntax: '/transfer <호스트주소> [포트] [대상]', desc: '플레이어를 다른 마인크래프트 서버로 즉시 이동(전송)시킵니다.', defArgs: 'play.example.com 25565 @p' },
+            { cmd: 'trigger', syntax: '/trigger <목표이름> [add|set <값>]', desc: 'OP 권한이 없는 일반 플레이어도 자신의 trigger 타입 점수를 조작하게 합니다.', defArgs: 'menu_trigger set 1' },
+            { cmd: 'w', syntax: '/w <대상> <메시지>', desc: '특정 플레이어에게 귓속말을 보냅니다. (/msg, /tell 동일)', defArgs: '@p 안녕' },
+            { cmd: 'weather', syntax: '/weather <clear|rain|thunder> [지속시간]', desc: '월드의 날씨를 맑음, 비, 뇌우로 변경합니다.', defArgs: 'clear 6000' },
+            { cmd: 'whitelist', syntax: '/whitelist <add|list|off|on|reload|remove> [대상]', desc: '서버 화이트리스트 허용 목록을 관리합니다.', defArgs: 'add PlayerName' },
+            { cmd: 'worldborder', syntax: '/worldborder <add|center|damage|get|set|warning> ...', desc: '월드 경계선(World Border)의 중심 좌표, 크기, 피해량을 설정합니다.', defArgs: 'set 1000' },
+            { cmd: 'xp', syntax: '/xp <add|set|query> <대상> <수치> [levels|points]', desc: '/experience와 동일하며 경험치를 지급하거나 설정합니다.', defArgs: 'add @p 30 levels' }
+        ];
+
+        // 모든 명령어를 통합한 맵 (핵심 폼 빌더 + 나머지 전체 명령어)
+        const COMMANDS = { ...CORE_COMMANDS };
+        ALL_OTHER_COMMANDS.forEach(item => {
+            COMMANDS[item.cmd] = {
+                name: `/${item.cmd}`,
+                desc: item.desc,
+                syntax: item.syntax,
+                nbtType: 'none',
+                isGeneric: true,
+                args: [
+                    {
+                        id: 'rawArgs',
+                        label: `명령어 인자 (구문: ${item.syntax})`,
+                        type: 'text',
+                        default: item.defArgs,
+                        placeholder: '명령어 뒤에 붙을 인자를 입력하세요'
+                    }
+                ]
+            };
+        });
+
+        // NBT 태그 및 데이터 컴포넌트 백과사전 데이터 (전 카테고리 총망라)
+        const NBT_REFERENCE_DATA = [
+            {
+                category: '1. 공통 엔티티 기본 NBT (Base Entity)',
+                items: [
+                    { tag: 'CustomName:\'{"text":"이름"}\'', modern: 'CustomName:\'{"text":"이름"}\'', desc: '엔티티의 커스텀 이름을 지정합니다.' },
+                    { tag: 'CustomNameVisible:1b', modern: 'CustomNameVisible:1b', desc: '에임을 대지 않아도 이름표가 항상 보이게 합니다.' },
+                    { tag: 'NoAI:1b', modern: 'NoAI:1b', desc: '몹의 인공지능(이동, 공격, 시선 회전)을 완전히 정지시킵니다.' },
+                    { tag: 'Invulnerable:1b', modern: 'Invulnerable:1b', desc: '크리에이티브 모드 및 공허를 제외한 모든 피해에 면역이 됩니다.' },
+                    { tag: 'Silent:1b', modern: 'Silent:1b', desc: '엔티티가 내는 모든 효과음을 제거합니다.' },
+                    { tag: 'Glowing:1b', modern: 'Glowing:1b', desc: '벽 너머로도 보이는 발광 외곽선 효과를 부여합니다.' },
+                    { tag: 'NoGravity:1b', modern: 'NoGravity:1b', desc: '중력의 영향을 받지 않고 공중에 떠 있게 합니다.' },
+                    { tag: 'PersistenceRequired:1b', modern: 'PersistenceRequired:1b', desc: '플레이어가 멀어져도 몹이 자연 디스폰되지 않게 합니다.' },
+                    { tag: 'Tags:["tag1","tag2"]', modern: 'Tags:["tag1","tag2"]', desc: '엔티티에 스코어보드 태그 목록을 직접 부여합니다.' },
+                    { tag: 'Passengers:[{id:"minecraft:skeleton"}]', modern: 'Passengers:[{id:"minecraft:skeleton"}]', desc: '해당 엔티티 위에 다른 엔티티를 탑승시킵니다.' },
+                    { tag: 'Motion:[0.0d,1.5d,0.0d]', modern: 'Motion:[0.0d,1.5d,0.0d]', desc: '엔티티의 초기 이동 속도 벡터 [X, Y, Z]를 지정합니다.' },
+                    { tag: 'Rotation:[90.0f,0.0f]', modern: 'Rotation:[90.0f,0.0f]', desc: '엔티티가 바라보는 방향 [Yaw(수평), Pitch(수직)]을 설정합니다.' },
+                    { tag: 'Fire:200s', modern: 'Fire:200s', desc: '엔티티가 불에 타는 남은 시간(틱)을 설정합니다.' },
+                    { tag: 'FallDistance:0.0f', modern: 'FallDistance:0.0f', desc: '낙하 피해 계산을 위한 누적 낙하 거리를 지정합니다.' },
+                    { tag: 'PortalCooldown:300', modern: 'PortalCooldown:300', desc: '차원문을 다시 이용할 수 있을 때까지의 대기 시간(틱)입니다.' },
+                    { tag: 'HasVisualFire:1b', modern: 'HasVisualFire:1b', desc: '실제 피해를 입지 않으면서 불에 타는 시각 효과만 표시합니다.' },
+                    { tag: 'TicksFrozen:140', modern: 'TicksFrozen:140', desc: '가루눈에 갇혀 얼어붙은 정도(140 이상 시 동상 피해)를 설정합니다.' },
+                    { tag: 'Air:300s', modern: 'Air:300s', desc: '물속에서 숨을 쉴 수 있는 남은 산소량(틱, 기본 300)입니다.' },
+                    { tag: 'UUID:[I;1,2,3,4]', modern: 'UUID:[I;1,2,3,4]', desc: '엔티티의 고유 식별자(UUID) 4개 정수 배열을 직접 지정합니다.' }
+                ]
+            },
+            {
+                category: '2. 몹(Mob) 전투 · 장비 · AI · 번식 NBT',
+                items: [
+                    { tag: 'Health:100.0f', modern: 'Health:100.0f', desc: '몹의 현재 체력을 설정합니다. (Attributes와 함께 사용 권장)' },
+                    { tag: 'Attributes:[{Name:"minecraft:generic.max_health",Base:100.0d}]', modern: 'attributes:[{id:"minecraft:generic.max_health",base:100.0d}]', desc: '최대 체력, 공격력, 이동속도, 크기(scale) 등의 기본 속성을 설정합니다.' },
+                    { tag: 'ActiveEffects:[{Id:1,Amplifier:1b,Duration:200}]', modern: 'active_effects:[{id:"minecraft:speed",amplifier:1b,duration:200}]', desc: '몹에게 영구 또는 시간제 포션 상태 효과를 부여합니다.' },
+                    { tag: 'ArmorItems:[{},{},{},{id:"minecraft:diamond_helmet",Count:1b}]', modern: 'ArmorItems:[{},{},{},{id:"minecraft:diamond_helmet",count:1}]', desc: '방어구 슬롯 [부츠, 레깅스, 흉갑, 투구] 순서로 장착시킵니다.' },
+                    { tag: 'HandItems:[{id:"minecraft:iron_sword",Count:1b},{}]', modern: 'HandItems:[{id:"minecraft:iron_sword",count:1},{}]', desc: '양손 아이템 [주손(Mainhand), 보조손(Offhand)]을 장착시킵니다.' },
+                    { tag: 'ArmorDropChances:[0.0f,0.0f,0.0f,1.0f]', modern: 'ArmorDropChances:[0.0f,0.0f,0.0f,1.0f]', desc: '사망 시 각 부위 방어구의 드롭 확률 (1.0f = 100%, 2.0f = 내구도 보존 드롭)입니다.' },
+                    { tag: 'HandDropChances:[1.0f,0.0f]', modern: 'HandDropChances:[1.0f,0.0f]', desc: '사망 시 주손 및 보조손 아이템의 드롭 확률을 지정합니다.' },
+                    { tag: 'CanPickUpLoot:1b', modern: 'CanPickUpLoot:1b', desc: '몹이 바닥에 떨어진 아이템이나 방어구를 주워서 장착할 수 있게 합니다.' },
+                    { tag: 'LeftHanded:1b', modern: 'LeftHanded:1b', desc: '몹을 왼손잡이로 설정하여 주손 무기를 왼손에 쥐게 합니다.' },
+                    { tag: 'DeathLootTable:"minecraft:empty"', modern: 'DeathLootTable:"minecraft:empty"', desc: '사망 시 드롭할 전리품 테이블 경로를 지정하거나 비웁니다.' },
+                    { tag: 'DeathLootTableSeed:12345L', modern: 'DeathLootTableSeed:12345L', desc: '사망 전리품 테이블 드롭을 결정하는 난수 시드입니다.' },
+                    { tag: 'Team:"red_team"', modern: 'Team:"red_team"', desc: '소환과 동시에 특정 스코어보드 팀에 소속시킵니다.' },
+                    { tag: 'Leash:{X:0,Y:64,Z:0}', modern: 'leash:[0,64,0]', desc: '몹을 특정 좌표의 울타리 등에 끈(Lead)으로 묶어둡니다.' },
+                    { tag: 'IsBaby:1b', modern: 'IsBaby:1b', desc: '좀비, 피글린, 호글린 등을 아기 상태로 소환합니다.' },
+                    { tag: 'Age:-24000', modern: 'Age:-24000', desc: '동물이나 주민의 나이입니다. 음수(-24000)면 아기, 0이면 성체입니다.' },
+                    { tag: 'ForcedAge:0', modern: 'ForcedAge:0', desc: '번식 가능한 동물의 나이가 증가하지 않도록 고정하는 기준값입니다.' },
+                    { tag: 'InLove:600', modern: 'InLove:600', desc: '동물이 번식 하트를 띄우며 짝을 찾는 상태의 지속 시간(틱)입니다.' },
+                    { tag: 'NoBasePlate:1b, ShowArms:1b, Small:1b, Marker:1b, Invisible:1b', modern: 'NoBasePlate:1b, ShowArms:1b, Small:1b, Marker:1b, Invisible:1b', desc: '갑옷 거치대(armor_stand)의 발판 제거, 팔 표시, 소형화, 히트박스 제거, 투명화 옵션입니다.' },
+                    { tag: 'Pose:{Head:[0f,0f,0f],Body:[0f,0f,0f],LeftArm:[0f,0f,0f],RightArm:[-90f,0f,0f],LeftLeg:[0f,0f,0f],RightLeg:[0f,0f,0f]}', modern: 'Pose:{Head:[0f,0f,0f],Body:[0f,0f,0f],LeftArm:[0f,0f,0f],RightArm:[-90f,0f,0f],LeftLeg:[0f,0f,0f],RightLeg:[0f,0f,0f]}', desc: '갑옷 거치대의 모든 신체 부위 각도 [X, Y, Z]를 정밀 조절합니다.' },
+                    { tag: 'DisabledSlots:4144959', modern: 'DisabledSlots:4144959', desc: '갑옷 거치대에서 플레이어가 장비를 빼거나 끼우는 상호작용을 잠급니다.' },
+                    { tag: 'AbsorptionAmount:20.0f', modern: 'AbsorptionAmount:20.0f', desc: '황금 사과 등으로 얻는 노란색 흡수 체력(Absorption) 수치입니다.' },
+                    { tag: 'HurtTime:0s, DeathTime:0s', modern: 'HurtTime:0s, DeathTime:0s', desc: '피격 시 빨갛게 점멸하는 남은 시간 및 사망 애니메이션 경과 시간입니다.' }
+                ]
+            },
+            {
+                category: '3. 개별 몬스터 · 동물 특수 NBT (전 몹 총망라)',
+                items: [
+                    { tag: 'ExplosionRadius:10b, Fuse:10, ignited:1b, powered:1b', modern: 'ExplosionRadius:10b, Fuse:10, ignited:1b, powered:1b', desc: '크리퍼: 폭발 반경, 점화 시간(틱), 즉시 점화 여부, 충전(번개) 상태입니다.' },
+                    { tag: 'Size:5', modern: 'Size:5', desc: '슬라임 / 마그마 큐브 / 팬텀의 크기를 설정합니다. (0 = 최소, 126 = 최대)' },
+                    { tag: 'VillagerData:{profession:"minecraft:librarian",type:"minecraft:plains",level:5}', modern: 'VillagerData:{profession:"minecraft:librarian",type:"minecraft:plains",level:5}', desc: '주민의 직업, 바이옴 복장, 거래 레벨(1~5)을 지정합니다.' },
+                    { tag: 'Offers:{Recipes:[{buy:{id:"minecraft:emerald",Count:1b},sell:{id:"minecraft:diamond",Count:1b},maxUses:999,xp:10,priceMultiplier:0.0f}]}', modern: 'Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:1},sell:{id:"minecraft:diamond",count:1},maxUses:999,xp:10,priceMultiplier:0.0f}]}', desc: '주민 및 떠돌이 상인의 커스텀 거래 목록(구매품, 판매품, 최대 횟수, 경험치)입니다.' },
+                    { tag: 'Xp:100, RestocksToday:0', modern: 'Xp:100, RestocksToday:0', desc: '주민의 누적 거래 경험치와 당일 재입고 횟수입니다.' },
+                    { tag: 'Tame:1b, Owner:[I;0,0,0,0], CollarColor:14b, Sitting:1b', modern: 'Tame:1b, Owner:[I;0,0,0,0], CollarColor:14b, Sitting:1b', desc: '늑대/고양이/앵무새: 길들여짐 여부, 주인 UUID, 목줄 색상(0~15), 앉아있기 상태입니다.' },
+                    { tag: 'SaddleItem:{id:"minecraft:saddle",Count:1b}, ChestedHorse:1b, Temper:100, EatingHaystack:0b', modern: 'SaddleItem:{id:"minecraft:saddle",count:1}, ChestedHorse:1b, Temper:100, EatingHaystack:0b', desc: '말/당나귀/노새: 안장 장착, 상자 부착, 길들이기 친밀도(0~100)입니다.' },
+                    { tag: 'Variant:0', modern: 'Variant:0', desc: '말, 고양이, 여우, 개구리, 늑대, 아홀로틀, 토끼, 라마의 외형 품종 번호입니다.' },
+                    { tag: 'AngerTime:600', modern: 'AngerTime:600', desc: '벌, 늑대, 좀비화 피글린, 엔더맨, 아이언 골렘의 분노 지속 시간(틱)입니다.' },
+                    { tag: 'CanBreakDoors:1b, ConversionTime:100, DrownedConversionTime:100', modern: 'CanBreakDoors:1b, ConversionTime:100, DrownedConversionTime:100', desc: '좀비의 나무 문 파괴 여부, 좀비 주민 치료 시간, 드라운드 변환 시간입니다.' },
+                    { tag: 'carriedBlockState:{Name:"minecraft:tnt"}', modern: 'carriedBlockState:{Name:"minecraft:tnt"}', desc: '엔더맨이 양손에 들고 있는 블록 상태를 지정합니다.' },
+                    { tag: 'DragonPhase:0', modern: 'DragonPhase:0', desc: '엔더 드래곤의 행동 패턴(0=순찰, 3=착지, 7=브레스, 9=사망)을 제어합니다.' },
+                    { tag: 'Invul:800', modern: 'Invul:800', desc: '위더 소환 직후 무적 충전 상태의 남은 시간(틱)입니다.' },
+                    { tag: 'IsImmuneToZombification:1b, CannotHunt:1b, IsDancing:1b', modern: 'IsImmuneToZombification:1b, CannotHunt:1b, IsDancing:1b', desc: '피글린/호글린: 오버월드 좀비화 면역, 사냥 금지, 승리 춤 상태 여부입니다.' },
+                    { tag: 'HasNectar:1b, HasStung:0b, CropsGrownSincePollination:0', modern: 'HasNectar:1b, HasStung:0b, CropsGrownSincePollination:0', desc: '벌: 꽃가루 보유 여부, 침 사용 여부, 수분 후 작물 성장 횟수입니다.' },
+                    { tag: 'BeamTarget:{X:0,Y:100,Z:0}, ShowBottom:0b', modern: 'BeamTarget:{X:0,Y:100,Z:0}, ShowBottom:0b', desc: '엔드 수정(end_crystal): 회복 광선 목표 좌표 및 하단 기반암 받침대 표시 여부입니다.' },
+                    { tag: 'Johnny:1b', modern: 'Johnny:1b', desc: '변명자(vindicator)를 모든 몹을 무차별 공격하는 "Johnny" 상태로 만듭니다.' },
+                    { tag: 'Pumpkin:0b', modern: 'Pumpkin:0b', desc: '눈 골렘(snow_golem)의 호박 머리를 벗긴 맨얼굴 상태로 소환합니다.' },
+                    { tag: 'PlayerCreated:1b', modern: 'PlayerCreated:1b', desc: '철 골렘(iron_golem)이 플레이어를 절대 공격하지 않도록 설정합니다.' },
+                    { tag: 'Sheared:1b, Color:14b', modern: 'Sheared:1b, Color:14b', desc: '양(sheep): 털 깎임 여부 및 양털 색상 ID(0~15)를 지정합니다.' },
+                    { tag: 'Type:"red"', modern: 'Type:"red"', desc: '무시룸(mooshroom): 빨간색("red") 또는 갈색("brown") 종류를 지정합니다.' },
+                    { tag: 'MainGene:"brown", HiddenGene:"brown"', modern: 'MainGene:"brown", HiddenGene:"brown"', desc: '판다(panda): 주 유전자 및 열성 유전자(normal, lazy, worried, playful, brown, weak, aggressive)입니다.' },
+                    { tag: 'FromBucket:1b', modern: 'FromBucket:1b', desc: '물고기, 아홀로틀, 올챙이가 양동이에서 나와 디스폰되지 않게 합니다.' },
+                    { tag: 'Saddle:1b', modern: 'Saddle:1b', desc: '돼지(pig) 또는 스트라이더(strider)에 안장을 씌운 상태로 소환합니다.' },
+                    { tag: 'BatFlags:1b', modern: 'BatFlags:1b', desc: '박쥐(bat)가 천장에 거꾸로 매달려 자는 상태(1b)인지 비행 중(0b)인지 설정합니다.' },
+                    { tag: 'DespawnDelay:48000', modern: 'DespawnDelay:48000', desc: '떠돌이 상인(wandering_trader) 및 상인 라마가 사라지기까지 남은 시간(틱)입니다.' },
+                    { tag: 'RabbitType:99', modern: 'RabbitType:99', desc: '토끼(rabbit) 품종(0~5 일반, 99 = 적대적인 살인 토끼 The Killer Bunny)입니다.' },
+                    { tag: 'TimeSinceRest:72000', modern: 'TimeSinceRest:72000', desc: '플레이어: 마지막 수면 후 경과 시간(72000 이상 시 팬텀 스폰)입니다.' },
+                    { tag: 'abilities:{invulnerable:1b,flying:1b,mayfly:1b,instabuild:1b,flySpeed:0.05f,walkSpeed:0.1f}', modern: 'abilities:{invulnerable:1b,flying:1b,mayfly:1b,instabuild:1b,flySpeed:0.05f,walkSpeed:0.1f}', desc: '플레이어(조회용): 무적, 비행 중, 비행 가능, 즉시 파괴, 비행/이동 속도 데이터입니다.' }
+                ]
+            },
+            {
+                category: '4. 아이템 NBT (1.13~1.20.4) & 데이터 컴포넌트 (1.20.5+)',
+                items: [
+                    { tag: 'display:{Name:\'{"text":"검"}\'}', modern: 'minecraft:custom_name=\'{"text":"검"}\'', desc: '아이템의 커스텀 이름을 설정합니다.' },
+                    { tag: 'display:{Lore:[\'{"text":"설명"}\']}', modern: 'minecraft:lore=[\'{"text":"설명"}\']', desc: '아이템 툴팁 하단의 설명 줄을 추가합니다.' },
+                    { tag: 'Unbreakable:1b', modern: 'minecraft:unbreakable={}', desc: '아이템의 내구도가 닳지 않도록 파괴 불가 속성을 부여합니다.' },
+                    { tag: 'Damage:50', modern: 'minecraft:damage=50', desc: '도구나 무기의 현재 손상된 내구도 수치를 설정합니다.' },
+                    { tag: 'CustomModelData:1001', modern: 'minecraft:custom_model_data=1001', desc: '리소스팩의 커스텀 모델 오버라이드를 호출하는 정수값입니다.' },
+                    { tag: 'Enchantments:[{id:"minecraft:sharpness",lvl:5s}]', modern: 'minecraft:enchantments={levels:{"minecraft:sharpness":5}}', desc: '아이템에 마법 부여 목록을 추가합니다.' },
+                    { tag: 'StoredEnchantments:[{id:"minecraft:mending",lvl:1s}]', modern: 'minecraft:stored_enchantments={levels:{"minecraft:mending":1}}', desc: '마법이 부여된 책(enchanted_book)에 저장된 마법 목록입니다.' },
+                    { tag: 'AttributeModifiers:[{AttributeName:"minecraft:generic.attack_damage",Name:"atk",Amount:10,Operation:0,UUID:[I;1,2,3,4],Slot:"mainhand"}]', modern: 'minecraft:attribute_modifiers={modifiers:[{id:"atk",type:"minecraft:generic.attack_damage",amount:10,operation:"add_value",slot:"mainhand"}]}', desc: '아이템 착용/소지 시 부여되는 능력치 수정자입니다.' },
+                    { tag: 'HideFlags:127', modern: 'minecraft:hide_additional_tooltip={}', desc: '마법 부여, 속성, 파괴 불가 등의 툴팁 표시를 숨깁니다.' },
+                    { tag: 'CanDestroy:["minecraft:stone"]', modern: 'minecraft:can_break={predicates:[{blocks:"minecraft:stone"}]}', desc: '모험(Adventure) 모드에서 파괴 가능한 블록을 지정합니다.' },
+                    { tag: 'CanPlaceOn:["minecraft:gold_block"]', modern: 'minecraft:can_place_on={predicates:[{blocks:"minecraft:gold_block"}]}', desc: '모험(Adventure) 모드에서 설치 가능한 대상 블록을 지정합니다.' },
+                    { tag: 'SkullOwner:"Notch"', modern: 'minecraft:profile={name:"Notch"}', desc: '플레이어 머리(player_head)의 스킨 주인을 지정합니다.' },
+                    { tag: 'Potion:"minecraft:strong_healing"', modern: 'minecraft:potion_contents={potion:"minecraft:strong_healing"}', desc: '포션 또는 묻힌 화살의 기본 포션 효과를 지정합니다.' },
+                    { tag: 'CustomPotionEffects:[{Id:1,Amplifier:2b,Duration:600}]', modern: 'minecraft:potion_contents={custom_effects:[{id:"minecraft:speed",amplifier:2b,duration:600}]}', desc: '포션/수상한 스튜에 커스텀 상태 효과를 추가합니다.' },
+                    { tag: 'CustomPotionColor:16711680', modern: 'minecraft:potion_contents={custom_color:16711680}', desc: '포션 물약 병의 액체 색상을 10진수 RGB로 지정합니다.' },
+                    { tag: 'display:{color:16711680}', modern: 'minecraft:dyed_color={rgb:16711680}', desc: '가죽 갑옷 및 늑대 갑옷의 염색 색상(10진수 RGB)을 지정합니다.' },
+                    { tag: 'Trim:{material:"minecraft:gold",pattern:"minecraft:silence"}', modern: 'minecraft:trim={material:"minecraft:gold",pattern:"minecraft:silence"}', desc: '갑옷 형판(Armor Trim)의 광물 재질과 문양을 적용합니다.' },
+                    { tag: 'ChargedProjectiles:[{id:"minecraft:firework_rocket",Count:1b}], Charged:1b', modern: 'minecraft:charged_projectiles=[{id:"minecraft:firework_rocket",count:1}]', desc: '쇠뇌(crossbow)에 화살이나 폭죽이 장전된 상태로 지급합니다.' },
+                    { tag: 'Items:[{id:"minecraft:diamond",Count:16b}]', modern: 'minecraft:bundle_contents=[{id:"minecraft:diamond",count:16}]', desc: '꾸러미(bundle) 아이템 내부에 들어있는 아이템 목록입니다.' },
+                    { tag: 'BlockEntityTag:{Items:[{Slot:0b,id:"minecraft:diamond",Count:64b}]}', modern: 'minecraft:container=[{slot:0,item:{id:"minecraft:diamond",count:64}}]', desc: '상자나 셜커 상자 아이템 내부에 미리 아이템을 채워 지급합니다.' },
+                    { tag: 'EntityTag:{id:"minecraft:creeper",powered:1b}', modern: 'minecraft:entity_data={id:"minecraft:creeper",powered:1b}', desc: '생성 알(spawn_egg)이나 갑옷 거치대 아이템에 소환될 엔티티의 NBT를 내장합니다.' },
+                    { tag: 'BlockStateTag:{age:"7"}', modern: 'minecraft:block_state={age:"7"}', desc: '아이템을 설치할 때 적용될 블록 상태(BlockState)를 미리 지정합니다.' },
+                    { tag: 'pages:[\'{"text":"1페이지 내용"}\'], title:"제목", author:"작성자"', modern: 'minecraft:written_book_content={title:"제목",author:"작성자",pages:[{raw:\'{"text":"1페이지 내용"}\'}]}', desc: '글이 쓰인 책(written_book)의 제목, 저자, 페이지 내용을 지정합니다.' },
+                    { tag: 'Fireworks:{Flight:2b,Explosions:[{Type:1b,Colors:[I;11743532]}]}', modern: 'minecraft:fireworks={flight_duration:2,explosions:[{shape:"large_ball",colors:[11743532]}]}', desc: '폭죽 로켓의 체공 시간 및 폭발 모양/색상을 설정합니다.' },
+                    { tag: 'LodestonePos:{X:0,Y:64,Z:0}, LodestoneDimension:"minecraft:overworld", LodestoneTracked:1b', modern: 'minecraft:lodestone_tracker={target:{pos:[0,64,0],dimension:"minecraft:overworld"},tracked:true}', desc: '자석석 나침반(compass)이 가리킬 목표 좌표와 차원을 지정합니다.' },
+                    { tag: 'instrument:"minecraft:ponder_goat_horn"', modern: 'minecraft:instrument="minecraft:ponder_goat_horn"', desc: '염소 뿔(goat_horn)이 불 때 내는 소리 종류(ponder, sing, seek, feel, admire, call, yearn, dream)입니다.' },
+                    { tag: 'Effects:[{EffectId:1,EffectDuration:200}]', modern: 'minecraft:suspicious_stew_effects=[{id:"minecraft:speed",duration:200}]', desc: '수상한 스튜(suspicious_stew)를 먹었을 때 부여되는 효과와 시간입니다.' },
+                    { tag: 'map:1, Decorations:[{id:"+",type:26b,x:100.0d,z:200.0d,rot:180.0d}]', modern: 'minecraft:map_id=1, minecraft:map_decorations={"+":{type:"target_x",x:100.0d,z:200.0d,rotation:180.0f}}', desc: '지도(filled_map)의 지도 번호 및 지도 위에 표시될 마커 아이콘입니다.' },
+                    { tag: 'RepairCost:0', modern: 'minecraft:repair_cost=0', desc: '모루에서 수리하거나 마법을 합칠 때 추가되는 누적 경험치 패널티 비용입니다.' },
+                    { tag: 'minecraft:max_stack_size=99', modern: 'minecraft:max_stack_size=99', desc: '(1.20.5+) 아이템의 최대 겹치기(스택) 개수를 1~99 사이로 변경합니다.' },
+                    { tag: 'minecraft:food={nutrition:10,saturation:12.0f,can_always_eat:true}', modern: 'minecraft:food={nutrition:10,saturation:12.0f,can_always_eat:true}', desc: '(1.20.5+) 어떤 아이템이든 먹을 수 있는 음식으로 만들고 허기/포만감을 지정합니다.' },
+                    { tag: 'minecraft:rarity="epic"', modern: 'minecraft:rarity="epic"', desc: '(1.20.5+) 아이템 이름의 기본 희귀도 색상(common, uncommon, rare, epic)을 변경합니다.' },
+                    { tag: 'minecraft:enchantment_glint_override=true', modern: 'minecraft:enchantment_glint_override=true', desc: '(1.20.5+) 마법이 없어도 반짝이는 인챈트 광택 효과를 강제로 켜거나 끕니다.' },
+                    { tag: 'minecraft:fire_resistant={}', modern: 'minecraft:fire_resistant={}', desc: '(1.20.5+) 네더라이트처럼 용암이나 불에 타서 소멸하지 않게 만듭니다.' },
+                    { tag: 'minecraft:tool={rules:[{blocks:"#minecraft:mineable/pickaxe",speed:15.0f,correct_for_drops:true}]}', modern: 'minecraft:tool={rules:[{blocks:"#minecraft:mineable/pickaxe",speed:15.0f,correct_for_drops:true}]}', desc: '(1.20.5+) 아이템에 곡괭이·도끼 등의 채굴 속도와 드롭 판정을 부여합니다.' },
+                    { tag: 'minecraft:jukebox_playable={song:"minecraft:pigstep"}', modern: 'minecraft:jukebox_playable={song:"minecraft:pigstep"}', desc: '(1.21+) 아이템을 주크박스에 넣어 특정 음반 음악을 재생할 수 있게 만듭니다.' }
+                ]
+            },
+            {
+                category: '5. 블록 엔티티 (Tile Entity) NBT (/setblock, /data)',
+                items: [
+                    { tag: 'Items:[{Slot:0b,id:"minecraft:diamond",Count:64b}]', modern: 'Items:[{Slot:0b,id:"minecraft:diamond",count:64}]', desc: '상자, 통, 호퍼, 화로, 발사기 등 컨테이너 블록의 내부 슬롯 아이템입니다.' },
+                    { tag: 'Lock:"비밀열쇠"', modern: 'Lock:"비밀열쇠"', desc: '상자 등을 잠그어 해당 이름의 아이템을 들고 있어야만 열 수 있게 합니다.' },
+                    { tag: 'LootTable:"minecraft:chests/end_city_treasure", LootTableSeed:0L', modern: 'LootTable:"minecraft:chests/end_city_treasure", LootTableSeed:0L', desc: '상자를 열 때 지정된 전리품 테이블의 아이템이 무작위로 생성됩니다.' },
+                    { tag: 'SpawnData:{entity:{id:"minecraft:zombie"}}, SpawnCount:4s, SpawnRange:4s, Delay:20s, MinSpawnDelay:200s, MaxSpawnDelay:800s, MaxNearbyEntities:6s, RequiredPlayerRange:16s', modern: 'SpawnData:{entity:{id:"minecraft:zombie"}}, SpawnCount:4s, SpawnRange:4s, Delay:20s, MinSpawnDelay:200s, MaxSpawnDelay:800s, MaxNearbyEntities:6s, RequiredPlayerRange:16s', desc: '몬스터 생성기(spawner)의 소환 엔티티, 소환 수, 반경, 지연 시간, 플레이어 감지 거리입니다.' },
+                    { tag: 'Command:"/say 작동!", auto:1b, TrackOutput:0b, SuccessCount:0, conditionMet:1b', modern: 'Command:"/say 작동!", auto:1b, TrackOutput:0b, SuccessCount:0, conditionMet:1b', desc: '명령 블록(command_block)의 실행 명령어, 항상 활성화(auto), 출력 기록 여부입니다.' },
+                    { tag: 'front_text:{messages:[\'{"text":"1줄"}\',\'{"text":"2줄"}\',\'{"text":""}\',\'{"text":""}\'],color:"black",has_glowing_text:1b}, back_text:{messages:[\'{"text":""}\',\'{"text":""}\',\'{"text":""}\',\'{"text":""}\']}, is_waxed:1b', modern: 'front_text:{messages:[\'{"text":"1줄"}\',\'{"text":"2줄"}\',\'{"text":""}\',\'{"text":""}\'],color:"black",has_glowing_text:1b}, back_text:{messages:[\'{"text":""}\',\'{"text":""}\',\'{"text":""}\',\'{"text":""}\']}, is_waxed:1b', desc: '표지판(sign) 앞/뒷면의 4줄 텍스트, 글자 색상, 발광 먹물, 밀랍칠 잠금 여부입니다.' },
+                    { tag: 'Primary:1, Secondary:10, Levels:4', modern: 'Primary:1, Secondary:10, Levels:4', desc: '신호기(beacon)의 주 효과 ID, 보조 효과 ID, 피라미드 단수를 설정합니다.' },
+                    { tag: 'RecordItem:{id:"minecraft:music_disc_pigstep",Count:1b}, TickCount:0L', modern: 'RecordItem:{id:"minecraft:music_disc_pigstep",count:1}, TickCount:0L', desc: '주크박스(jukebox)에 삽입된 음반 아이템과 재생 경과 틱입니다.' },
+                    { tag: 'Bees:[{EntityData:{id:"minecraft:bee"},TicksInHive:0,MinOccupationTicks:2400}], FlowerPos:{X:0,Y:64,Z:0}', modern: 'Bees:[{EntityData:{id:"minecraft:bee"},TicksInHive:0,MinOccupationTicks:2400}], FlowerPos:{X:0,Y:64,Z:0}', desc: '벌집(beehive/bee_nest) 내부에 들어있는 벌의 데이터와 기억하는 꽃 좌표입니다.' },
+                    { tag: 'Item:{id:"minecraft:diamond_sword",Count:1b}', modern: 'Item:{id:"minecraft:diamond_sword",count:1}', desc: '수상한 모래/자갈(brushable_block)을 솔질할 때 나오는 발굴 아이템입니다.' },
+                    { tag: 'sherds:["minecraft:prize_pottery_sherd","minecraft:brick","minecraft:brick","minecraft:brick"]', modern: 'sherds:["minecraft:prize_pottery_sherd","minecraft:brick","minecraft:brick","minecraft:brick"]', desc: '장식된 도자기(decorated_pot)의 4면 도자기 조각 문양을 지정합니다.' },
+                    { tag: 'Book:{id:"minecraft:written_book",Count:1b}, Page:0', modern: 'Book:{id:"minecraft:written_book",count:1}, Page:0', desc: '독서대(lectern) 위에 올려진 책 아이템과 현재 펼쳐진 페이지 번호입니다.' },
+                    { tag: 'BurnTime:200s, CookTime:0s, CookTimeTotal:200s', modern: 'BurnTime:200s, CookTime:0s, CookTimeTotal:200s', desc: '화로/용광로/훈연기(furnace)의 남은 연료 연소 시간 및 제련 진행도입니다.' },
+                    { tag: 'BrewTime:400s, Fuel:20b', modern: 'BrewTime:400s, Fuel:20b', desc: '양조기(brewing_stand)의 양조 남은 시간과 블레이즈 가루 연료량입니다.' },
+                    { tag: 'TransferCooldown:8', modern: 'TransferCooldown:8', desc: '호퍼(hopper)가 다음 아이템을 전송하기까지 남은 재사용 대기 시간(틱)입니다.' },
+                    { tag: 'ExitPortal:{X:0,Y:64,Z:0}, ExactTeleport:1b, Age:0L', modern: 'ExitPortal:{X:0,Y:64,Z:0}, ExactTeleport:1b, Age:0L', desc: '엔드 관문(end_gateway)이 플레이어를 이동시킬 도착 좌표와 정확한 텔레포트 여부입니다.' },
+                    { tag: 'Base:15, Patterns:[{Color:0,Pattern:"sku"}]', modern: 'Base:15, Patterns:[{Color:0,Pattern:"sku"}]', desc: '현수막(banner)의 기본 바탕 색상 및 겹쳐진 무늬 패턴 목록입니다.' },
+                    { tag: 'name:"namespace:my_structure", mode:"LOAD", posX:0, posY:1, posZ:0, sizeX:10, sizeY:10, sizeZ:10, showboundingbox:1b', modern: 'name:"namespace:my_structure", mode:"LOAD", posX:0, posY:1, posZ:0, sizeX:10, sizeY:10, sizeZ:10, showboundingbox:1b', desc: '구조물 블록(structure_block)의 구조물 이름, 모드(SAVE/LOAD/CORNER/DATA), 오프셋 및 크기입니다.' },
+                    { tag: 'note_block_sound:"minecraft:entity.creeper.primed"', modern: 'note_block_sound:"minecraft:entity.creeper.primed"', desc: '플레이어 머리(player_head)를 소리 블록 위에 올렸을 때 재생할 효과음 ID입니다.' },
+                    { tag: 'normal_config:{spawn_range:4,total_mobs:6.0f,simultaneous_mobs:2.0f,ticks_between_spawn:40,spawn_potentials:[{data:{entity:{id:"minecraft:breeze"}},weight:1}]}', modern: 'normal_config:{spawn_range:4,total_mobs:6.0f,simultaneous_mobs:2.0f,ticks_between_spawn:40,spawn_potentials:[{data:{entity:{id:"minecraft:breeze"}},weight:1}]}', desc: '시련 생성기(trial_spawner)의 일반 모드 몹 스폰 설정 및 소환 목록입니다.' },
+                    { tag: 'config:{key_item:{id:"minecraft:trial_key",count:1},loot_table:"minecraft:chests/trial_chambers/reward"}', modern: 'config:{key_item:{id:"minecraft:trial_key",count:1},loot_table:"minecraft:chests/trial_chambers/reward"}', desc: '금고(vault) 블록을 여는 데 필요한 열쇠 아이템과 보상 전리품 테이블입니다.' }
+                ]
+            }
+        ];
+
+        // 자동완성 추천 데이터 (한국어 명칭 매핑 지원)
+        const AUTOCOMPLETE_DATA = {
+            items: [
+                { id: 'minecraft:netherite_sword', name: '네더라이트 검' },
+                { id: 'minecraft:diamond_sword', name: '다이아몬드 검' },
+                { id: 'minecraft:bow', name: '활' },
+                { id: 'minecraft:crossbow', name: '쇠뇌' },
+                { id: 'minecraft:trident', name: '삼지창' },
+                { id: 'minecraft:mace', name: '철퇴' },
+                { id: 'minecraft:diamond_pickaxe', name: '다이아몬드 곡괭이' },
+                { id: 'minecraft:netherite_chestplate', name: '네더라이트 흉갑' },
+                { id: 'minecraft:elytra', name: '날개 (엘리트라)' },
+                { id: 'minecraft:totem_of_undying', name: '불사의 토템' },
+                { id: 'minecraft:enchanted_golden_apple', name: '마법이 부여된 황금 사과' },
+                { id: 'minecraft:command_block', name: '명령 블록' },
+                { id: 'minecraft:barrier', name: '배리어 (장벽)' },
+                { id: 'minecraft:player_head', name: '플레이어 머리' },
+                { id: 'minecraft:stick', name: '막대기' }
+            ],
+            entities: [
+                { id: 'minecraft:zombie', name: '좀비' },
+                { id: 'minecraft:skeleton', name: '스켈레톤' },
+                { id: 'minecraft:creeper', name: '크리퍼' },
+                { id: 'minecraft:enderman', name: '엔더맨' },
+                { id: 'minecraft:warden', name: '워든' },
+                { id: 'minecraft:ender_dragon', name: '엔더 드래곤' },
+                { id: 'minecraft:wither', name: '위더' },
+                { id: 'minecraft:villager', name: '주민' },
+                { id: 'minecraft:armor_stand', name: '갑옷 거치대' },
+                { id: 'minecraft:item_display', name: '아이템 디스플레이' },
+                { id: 'minecraft:text_display', name: '텍스트 디스플레이' },
+                { id: 'minecraft:horse', name: '말' },
+                { id: 'minecraft:wolf', name: '늑대' },
+                { id: 'minecraft:cat', name: '고양이' },
+                { id: 'minecraft:iron_golem', name: '아이언 골렘' },
+                { id: 'minecraft:fireball', name: '화염구' },
+                { id: 'minecraft:tnt', name: '폭발하는 TNT' }
+            ],
+            blocks: [
+                { id: 'minecraft:stone', name: '돌' },
+                { id: 'minecraft:diamond_block', name: '다이아몬드 블록' },
+                { id: 'minecraft:chest', name: '상자' },
+                { id: 'minecraft:spawner', name: '몬스터 생성기 (스포너)' },
+                { id: 'minecraft:command_block', name: '명령 블록' },
+                { id: 'minecraft:redstone_block', name: '레드스톤 블록' },
+                { id: 'minecraft:air', name: '공기' },
+                { id: 'minecraft:glass', name: '유리' },
+                { id: 'minecraft:beacon', name: '신호기' }
+            ],
+            effects: [
+                { id: 'minecraft:speed', name: '신속 (Speed)' },
+                { id: 'minecraft:slowness', name: '구속 (Slowness)' },
+                { id: 'minecraft:haste', name: '성급함 (Haste)' },
+                { id: 'minecraft:strength', name: '힘 (Strength)' },
+                { id: 'minecraft:instant_health', name: '즉시 치유 (Instant Health)' },
+                { id: 'minecraft:jump_boost', name: '점프 강화 (Jump Boost)' },
+                { id: 'minecraft:regeneration', name: '재생 (Regeneration)' },
+                { id: 'minecraft:resistance', name: '저항 (Resistance)' },
+                { id: 'minecraft:fire_resistance', name: '화염 저항 (Fire Resistance)' },
+                { id: 'minecraft:invisibility', name: '투명 (Invisibility)' },
+                { id: 'minecraft:night_vision', name: '야간 투시 (Night Vision)' },
+                { id: 'minecraft:saturation', name: '포화 (Saturation)' }
+            ],
+            enchants: [
+                { id: 'minecraft:sharpness', name: '날카로움 (Sharpness)' },
+                { id: 'minecraft:smite', name: '강타 (Smite)' },
+                { id: 'minecraft:unbreaking', name: '내구성 (Unbreaking)' },
+                { id: 'minecraft:mending', name: '수선 (Mending)' },
+                { id: 'minecraft:efficiency', name: '효율 (Efficiency)' },
+                { id: 'minecraft:fortune', name: '행운 (Fortune)' },
+                { id: 'minecraft:silk_touch', name: '섬세한 손길 (Silk Touch)' },
+                { id: 'minecraft:protection', name: '보호 (Protection)' },
+                { id: 'minecraft:power', name: '힘 (Power)' },
+                { id: 'minecraft:knockback', name: '밀치기 (Knockback)' },
+                { id: 'minecraft:fire_aspect', name: '발화 (Fire Aspect)' },
+                { id: 'minecraft:looting', name: '약탈 (Looting)' }
+            ],
+            attributes: [
+                { id: 'minecraft:generic.max_health', name: '최대 체력 (Max Health)' },
+                { id: 'minecraft:generic.attack_damage', name: '공격력 (Attack Damage)' },
+                { id: 'minecraft:generic.attack_speed', name: '공격 속도 (Attack Speed)' },
+                { id: 'minecraft:generic.movement_speed', name: '이동 속도 (Movement Speed)' },
+                { id: 'minecraft:generic.armor', name: '방어력 (Armor)' },
+                { id: 'minecraft:generic.knockback_resistance', name: '밀치기 저항 (Knockback Resistance)' }
+            ]
+        };
+
+        // 현재 폼 및 NBT 상태 저장소
+        let formState = {};
+        let nbtState = {
+            customName: '',
+            nameColor: 'gold',
+            nameBold: false,
+            lore: '',
+            unbreakable: false,
+            hideFlags: false,
+            customModelData: '',
+            enchantments: [],
+            attributes: [],
+            entityCustomName: '',
+            customNameVisible: true,
+            noAI: false,
+            silent: false,
+            invulnerable: false,
+            glowing: false,
+            persistenceRequired: true,
+            noGravity: false,
+            health: '',
+            rawSnbt: ''
+        };
+
+        // ==========================================
+        // 2. 초기화 및 UI 렌더링
+        // ==========================================
+        document.addEventListener('DOMContentLoaded', () => {
+            createDatalists();
+            document.getElementById('cmd-total-count').textContent = `${Object.keys(COMMANDS).length}개`;
+            renderCommandList();
+            selectCommand('give');
+
+            document.getElementById('cmd-search').addEventListener('input', (e) => {
+                renderCommandList(e.target.value.toLowerCase());
+            });
+        });
+
+        // HTML datalist 생성 (한국어 직관적 선택 지원)
+        function createDatalists() {
+            const body = document.body;
+            Object.keys(AUTOCOMPLETE_DATA).forEach(key => {
+                if (Array.isArray(AUTOCOMPLETE_DATA[key])) {
+                    const dl = document.createElement('datalist');
+                    dl.id = `dl-${key}`;
+                    AUTOCOMPLETE_DATA[key].forEach(item => {
+                        const opt = document.createElement('option');
+                        if (typeof item === 'object' && item.id) {
+                            opt.value = item.id;
+                            opt.label = `${item.name} (${item.id})`;
+                        } else {
+                            opt.value = item;
+                        }
+                        dl.appendChild(opt);
+                    });
+                    body.appendChild(dl);
+                }
+            });
+        }
+
+        // 좌측 명령어 목록 렌더링
+        function renderCommandList(filter = '') {
+            const container = document.getElementById('command-list');
+            container.innerHTML = '';
+
+            Object.keys(COMMANDS).forEach(key => {
+                const cmd = COMMANDS[key];
+                if (filter && !cmd.name.toLowerCase().includes(filter) && !cmd.desc.toLowerCase().includes(filter)) {
+                    return;
+                }
+
+                const isSelected = key === selectedCmdKey;
+                const btn = document.createElement('button');
+                btn.onclick = () => selectCommand(key);
+                btn.className = `w-full text-left px-3 py-2.5 rounded-lg text-sm transition-all flex items-center justify-between ${
+                    isSelected 
+                    ? 'bg-mc-accent/15 text-mc-accent border border-mc-accent/40 font-semibold' 
+                    : 'text-mc-muted hover:text-white hover:bg-mc-dark border border-transparent'
+                }`;
+
+                btn.innerHTML = `
+                    <span class="font-mono">${cmd.name}</span>
+                    ${cmd.nbtType !== 'none' ? '<span class="text-[10px] uppercase px-1.5 py-0.5 rounded bg-mc-dark text-mc-accent border border-mc-accent/30">NBT</span>' : ''}
+                `;
+                container.appendChild(btn);
+            });
+        }
+
+        // 문법 모드 전환 (Legacy NBT vs 1.20.5+ Components)
+        function setSyntaxMode(mode) {
+            syntaxMode = mode;
+            const btnLegacy = document.getElementById('btn-ver-legacy');
+            const btnModern = document.getElementById('btn-ver-modern');
+
+            if (mode === 'legacy') {
+                btnLegacy.className = 'px-3 py-1.5 text-xs font-medium rounded-md transition-colors bg-mc-panel text-white shadow-sm';
+                btnModern.className = 'px-3 py-1.5 text-xs font-medium rounded-md transition-colors text-mc-muted hover:text-white';
+            } else {
+                btnModern.className = 'px-3 py-1.5 text-xs font-medium rounded-md transition-colors bg-mc-panel text-white shadow-sm';
+                btnLegacy.className = 'px-3 py-1.5 text-xs font-medium rounded-md transition-colors text-mc-muted hover:text-white';
+            }
+
+            updateNbtSectionTitle();
+            if (COMMANDS[selectedCmdKey]) {
+                renderNbtBuilder(COMMANDS[selectedCmdKey].nbtType);
+            }
+            generateCommand();
+        }
+
+        function updateNbtSectionTitle() {
+            const titleEl = document.getElementById('nbt-section-title');
+            if (!titleEl) return;
+            if (selectedCmdKey === 'give' && syntaxMode === 'modern') {
+                titleEl.textContent = '데이터 컴포넌트 편집기 (1.20.5+ 형식)';
+            } else {
+                titleEl.textContent = 'NBT 태그 (SNBT) 편집기';
+            }
+        }
+
+        // 특정 명령어 선택 시 폼 구성
+        function selectCommand(key) {
+            selectedCmdKey = key;
+            const cmd = COMMANDS[key];
+
+            document.getElementById('current-cmd-title').textContent = cmd.name;
+            document.getElementById('current-cmd-desc').textContent = cmd.desc;
+            document.getElementById('current-cmd-syntax').textContent = cmd.syntax;
+
+            formState = {};
+            cmd.args.forEach(arg => {
+                formState[arg.id] = arg.default;
+            });
+
+            renderCommandList(document.getElementById('cmd-search').value.toLowerCase());
+            renderArgsForm(cmd);
+            renderNbtBuilder(cmd.nbtType);
+            updateNbtSectionTitle();
+            generateCommand();
+        }
+
+        // 기본 인자 입력 폼 렌더링
+        function renderArgsForm(cmd) {
+            const container = document.getElementById('dynamic-args-container');
+            container.innerHTML = '';
+
+            cmd.args.forEach(arg => {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'space-y-1.5';
+
+                const label = document.createElement('label');
+                label.className = 'block text-xs font-medium text-mc-muted';
+                label.textContent = arg.label;
+                wrapper.appendChild(label);
+
+                if (arg.type === 'select') {
+                    const select = document.createElement('select');
+                    select.className = 'w-full bg-mc-dark border border-mc-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-mc-accent';
+                    arg.options.forEach(opt => {
+                        const option = document.createElement('option');
+                        option.value = opt;
+                        option.textContent = opt;
+                        if (opt === formState[arg.id]) option.selected = true;
+                        select.appendChild(option);
+                    });
+                    select.addEventListener('change', (e) => {
+                        formState[arg.id] = e.target.value;
+                        generateCommand();
+                    });
+                    wrapper.appendChild(select);
+                } else if (arg.type === 'selector') {
+                    const inputGroup = document.createElement('div');
+                    inputGroup.className = 'flex space-x-2';
+
+                    const presetSelect = document.createElement('select');
+                    presetSelect.className = 'bg-mc-dark border border-mc-border rounded-lg px-2.5 py-2 text-sm font-mono text-white focus:outline-none focus:border-mc-accent';
+                    const selectors = [
+                        { val: '@p', label: '@p (가장 가까운 플레이어)' },
+                        { val: '@a', label: '@a (모든 플레이어)' },
+                        { val: '@s', label: '@s (명령어 실행자)' },
+                        { val: '@e', label: '@e (모든 엔티티)' },
+                        { val: '@r', label: '@r (무작위 플레이어)' },
+                        { val: 'custom', label: '직접 입력' }
+                    ];
+                    selectors.forEach(s => {
+                        const opt = document.createElement('option');
+                        opt.value = s.val;
+                        opt.textContent = s.label;
+                        if (s.val === formState[arg.id]) opt.selected = true;
+                        presetSelect.appendChild(opt);
+                    });
+
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.value = formState[arg.id];
+                    input.placeholder = arg.placeholder || '@p, @e[type=zombie] 또는 닉네임';
+                    input.className = 'flex-grow bg-mc-dark border border-mc-border rounded-lg px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-mc-accent';
+
+                    presetSelect.addEventListener('change', (e) => {
+                        if (e.target.value !== 'custom') {
+                            input.value = e.target.value;
+                            formState[arg.id] = e.target.value;
+                            generateCommand();
+                        } else {
+                            input.focus();
+                        }
+                    });
+
+                    input.addEventListener('input', (e) => {
+                        formState[arg.id] = e.target.value;
+                        const matched = selectors.find(s => s.val === e.target.value);
+                        presetSelect.value = matched ? matched.val : 'custom';
+                        generateCommand();
+                    });
+
+                    inputGroup.appendChild(presetSelect);
+                    inputGroup.appendChild(input);
+                    wrapper.appendChild(inputGroup);
+                } else {
+                    const inputGroup = document.createElement('div');
+                    inputGroup.className = 'relative';
+
+                    const input = document.createElement('input');
+                    input.type = arg.type === 'number' ? 'number' : 'text';
+                    input.value = formState[arg.id];
+                    if (arg.placeholder) input.placeholder = arg.placeholder;
+                    if (arg.min !== undefined) input.min = arg.min;
+                    if (arg.max !== undefined) input.max = arg.max;
+                    if (arg.datalist) input.setAttribute('list', `dl-${arg.datalist}`);
+
+                    input.className = 'w-full bg-mc-dark border border-mc-border rounded-lg px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-mc-accent';
+                    input.addEventListener('input', (e) => {
+                        formState[arg.id] = e.target.value;
+                        generateCommand();
+                    });
+                    inputGroup.appendChild(input);
+
+                    if (arg.datalist && AUTOCOMPLETE_DATA[arg.datalist]) {
+                        const hintDiv = document.createElement('div');
+                        hintDiv.className = 'mt-1 flex flex-wrap gap-1 max-h-20 overflow-y-auto';
+                        AUTOCOMPLETE_DATA[arg.datalist].forEach(entry => {
+                            if (typeof entry === 'object') {
+                                const chip = document.createElement('button');
+                                chip.type = 'button';
+                                chip.className = 'px-2 py-0.5 text-[10px] bg-mc-dark hover:bg-mc-accent/20 border border-mc-border hover:border-mc-accent text-mc-muted hover:text-white rounded transition-colors';
+                                chip.textContent = entry.name;
+                                chip.title = entry.id;
+                                chip.onclick = () => {
+                                    input.value = entry.id;
+                                    formState[arg.id] = entry.id;
+                                    generateCommand();
+                                };
+                                hintDiv.appendChild(chip);
+                            }
+                        });
+                        wrapper.appendChild(inputGroup);
+                        wrapper.appendChild(hintDiv);
+                    } else {
+                        wrapper.appendChild(inputGroup);
+                    }
+                }
+
+                container.appendChild(wrapper);
+            });
+        }
+
+        // ==========================================
+        // 3. 시각적 NBT 빌더 렌더링
+        // ==========================================
+        function renderNbtBuilder(nbtType) {
+            const section = document.getElementById('nbt-builder-section');
+            const container = document.getElementById('visual-nbt-container');
+
+            if (nbtType === 'none') {
+                section.classList.add('hidden');
+                return;
+            }
+            section.classList.remove('hidden');
+            container.innerHTML = '';
+
+            if (nbtType === 'item') {
+                renderItemNbtUI(container);
+            } else if (nbtType === 'entity') {
+                renderEntityNbtUI(container);
+            }
+
+            renderCategorizedNbtDrawer(container, nbtType);
+            renderRawSnbtUI(container);
+        }
+
+        // 카테고리별 펼칠 수 있는(Accordion) 전체 NBT 태그 & 데이터 컴포넌트 브라우저
+        function renderCategorizedNbtDrawer(container, nbtType) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'bg-mc-dark/60 p-4 rounded-xl border border-mc-border space-y-3';
+
+            const header = document.createElement('div');
+            header.className = 'flex flex-col sm:flex-row sm:items-center justify-between gap-2';
+            header.innerHTML = `
+                <div>
+                    <span class="text-xs font-semibold text-white">전체 NBT 태그 / 데이터 컴포넌트 선택기 (클릭하여 펼치기)</span>
+                    <p class="text-[11px] text-mc-muted">원하는 카테고리를 펼쳐 태그를 클릭하면 현재 명령어에 즉시 추가됩니다.</p>
+                </div>
+                <input type="text" id="inline-nbt-filter" placeholder="태그 이름/설명 필터..." 
+                    class="w-full sm:w-52 bg-mc-dark border border-mc-border rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-mc-accent">
+            `;
+            wrapper.appendChild(header);
+
+            const accordionList = document.createElement('div');
+            accordionList.id = 'inline-nbt-accordion';
+            accordionList.className = 'space-y-2 max-h-[380px] overflow-y-auto pr-1';
+            wrapper.appendChild(accordionList);
+
+            container.appendChild(wrapper);
+
+            const renderAccordion = (filterText = '') => {
+                accordionList.innerHTML = '';
+                const q = filterText.toLowerCase();
+
+                NBT_REFERENCE_DATA.forEach((group, gIdx) => {
+                    const matchedItems = group.items.filter(item =>
+                        item.tag.toLowerCase().includes(q) ||
+                        item.modern.toLowerCase().includes(q) ||
+                        item.desc.toLowerCase().includes(q)
+                    );
+                    if (matchedItems.length === 0) return;
+
+                    const details = document.createElement('details');
+                    details.className = 'group bg-mc-panel/80 border border-mc-border rounded-lg overflow-hidden';
+                    if (q.length > 0 || (nbtType === 'item' && gIdx === 3) || (nbtType === 'entity' && gIdx === 0) || (nbtType === 'block' && gIdx === 4)) {
+                        details.open = true;
+                    }
+
+                    const summary = document.createElement('summary');
+                    summary.className = 'px-3.5 py-2.5 text-xs font-semibold text-mc-text hover:text-white cursor-pointer flex items-center justify-between select-none bg-mc-dark/40 hover:bg-mc-dark/80 transition-colors';
+                    summary.innerHTML = `
+                        <span class="flex items-center space-x-2">
+                            <span class="text-mc-accent font-mono">▸</span>
+                            <span>${group.category}</span>
+                        </span>
+                        <span class="text-[11px] font-mono text-mc-muted bg-mc-dark px-2 py-0.5 rounded border border-mc-border">${matchedItems.length}개</span>
+                    `;
+                    details.appendChild(summary);
+
+                    const itemsGrid = document.createElement('div');
+                    itemsGrid.className = 'p-3 grid grid-cols-1 md:grid-cols-2 gap-2 border-t border-mc-border bg-mc-dark/30';
+
+                    matchedItems.forEach(item => {
+                        const snippet = syntaxMode === 'modern' ? item.modern : item.tag;
+                        const itemBtn = document.createElement('button');
+                        itemBtn.type = 'button';
+                        itemBtn.className = 'text-left p-2.5 rounded-lg bg-mc-dark hover:bg-mc-border/60 border border-mc-border hover:border-mc-accent/60 transition-all flex flex-col justify-between space-y-1 group/item';
+                        
+                        const topLine = document.createElement('div');
+                        topLine.className = 'flex items-start justify-between gap-2 w-full';
+                        
+                        const codeSpan = document.createElement('code');
+                        codeSpan.className = 'text-[11px] font-mono text-emerald-400 break-all';
+                        codeSpan.textContent = snippet;
+
+                        const addBadge = document.createElement('span');
+                        addBadge.className = 'shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded bg-mc-accent/15 text-mc-accent group-hover/item:bg-mc-accent group-hover/item:text-white transition-colors';
+                        addBadge.textContent = '+ 추가';
+
+                        topLine.appendChild(codeSpan);
+                        topLine.appendChild(addBadge);
+
+                        const descSpan = document.createElement('span');
+                        descSpan.className = 'text-[11px] text-mc-muted leading-snug';
+                        descSpan.textContent = item.desc;
+
+                        itemBtn.appendChild(topLine);
+                        itemBtn.appendChild(descSpan);
+                        itemBtn.addEventListener('click', () => appendSnippetToBuilder(snippet));
+
+                        itemsGrid.appendChild(itemBtn);
+                    });
+
+                    details.appendChild(itemsGrid);
+                    accordionList.appendChild(details);
+                });
+            };
+
+            renderAccordion();
+
+            const filterInput = wrapper.querySelector('#inline-nbt-filter');
+            filterInput.addEventListener('input', (e) => renderAccordion(e.target.value));
+        }
+
+        // 아이템 전용 NBT UI
+        function renderItemNbtUI(container) {
+            const html = `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-mc-dark/60 p-4 rounded-xl border border-mc-border">
+                    <div class="space-y-1.5">
+                        <label class="block text-xs font-medium text-mc-muted">커스텀 아이템 이름 (CustomName)</label>
+                        <div class="flex space-x-2">
+                            <input type="text" id="nbt-item-name" value="${nbtState.customName}" placeholder="예: 엑스칼리버"
+                                class="flex-grow bg-mc-dark border border-mc-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-mc-accent">
+                            <select id="nbt-item-color" class="bg-mc-dark border border-mc-border rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none">
+                                <option value="gold" ${nbtState.nameColor === 'gold' ? 'selected' : ''}>Gold</option>
+                                <option value="aqua" ${nbtState.nameColor === 'aqua' ? 'selected' : ''}>Aqua</option>
+                                <option value="red" ${nbtState.nameColor === 'red' ? 'selected' : ''}>Red</option>
+                                <option value="light_purple" ${nbtState.nameColor === 'light_purple' ? 'selected' : ''}>Purple</option>
+                                <option value="green" ${nbtState.nameColor === 'green' ? 'selected' : ''}>Green</option>
+                                <option value="yellow" ${nbtState.nameColor === 'yellow' ? 'selected' : ''}>Yellow</option>
+                                <option value="white" ${nbtState.nameColor === 'white' ? 'selected' : ''}>White</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label class="block text-xs font-medium text-mc-muted">아이템 설명 (Lore - 쉼표로 줄바꿈 구분)</label>
+                        <input type="text" id="nbt-item-lore" value="${nbtState.lore}" placeholder="예: 고대의 힘이 깃든 검, 거래 불가"
+                            class="w-full bg-mc-dark border border-mc-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-mc-accent">
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label class="block text-xs font-medium text-mc-muted">커스텀 모델 데이터 (CustomModelData)</label>
+                        <input type="number" id="nbt-item-cmd" value="${nbtState.customModelData}" placeholder="리소스팩 연동용 정수 (예: 1001)"
+                            class="w-full bg-mc-dark border border-mc-border rounded-lg px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-mc-accent">
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-4 pt-4">
+                        <label class="inline-flex items-center space-x-2 cursor-pointer">
+                            <input type="checkbox" id="nbt-item-unbreakable" ${nbtState.unbreakable ? 'checked' : ''} class="rounded bg-mc-dark border-mc-border text-mc-accent focus:ring-0">
+                            <span class="text-xs text-white">파괴 불가 (Unbreakable)</span>
+                        </label>
+                        <label class="inline-flex items-center space-x-2 cursor-pointer">
+                            <input type="checkbox" id="nbt-item-bold" ${nbtState.nameBold ? 'checked' : ''} class="rounded bg-mc-dark border-mc-border text-mc-accent focus:ring-0">
+                            <span class="text-xs text-white">이름 굵게 (Bold)</span>
+                        </label>
+                        <label class="inline-flex items-center space-x-2 cursor-pointer">
+                            <input type="checkbox" id="nbt-item-hideflags" ${nbtState.hideFlags ? 'checked' : ''} class="rounded bg-mc-dark border-mc-border text-mc-accent focus:ring-0">
+                            <span class="text-xs text-white">툴팁 숨김 (HideFlags)</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="bg-mc-dark/60 p-4 rounded-xl border border-mc-border space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-white">마법 부여 (Enchantments)</span>
+                        <button type="button" onclick="addEnchantment()" class="px-2.5 py-1 text-xs font-medium bg-mc-panel hover:bg-mc-border text-mc-accent rounded border border-mc-border transition-colors">
+                            + 마법 추가
+                        </button>
+                    </div>
+                    <div id="enchantments-list" class="space-y-2"></div>
+                </div>
+
+                <div class="bg-mc-dark/60 p-4 rounded-xl border border-mc-border space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-white">속성 수정자 (Attribute Modifiers)</span>
+                        <button type="button" onclick="addAttribute()" class="px-2.5 py-1 text-xs font-medium bg-mc-panel hover:bg-mc-border text-mc-accent rounded border border-mc-border transition-colors">
+                            + 속성 추가
+                        </button>
+                    </div>
+                    <div id="attributes-list" class="space-y-2"></div>
+                </div>
+            `;
+            container.insertAdjacentHTML('beforeend', html);
+
+            document.getElementById('nbt-item-name').addEventListener('input', e => { nbtState.customName = e.target.value; generateCommand(); });
+            document.getElementById('nbt-item-color').addEventListener('change', e => { nbtState.nameColor = e.target.value; generateCommand(); });
+            document.getElementById('nbt-item-lore').addEventListener('input', e => { nbtState.lore = e.target.value; generateCommand(); });
+            document.getElementById('nbt-item-cmd').addEventListener('input', e => { nbtState.customModelData = e.target.value; generateCommand(); });
+            document.getElementById('nbt-item-unbreakable').addEventListener('change', e => { nbtState.unbreakable = e.target.checked; generateCommand(); });
+            document.getElementById('nbt-item-bold').addEventListener('change', e => { nbtState.nameBold = e.target.checked; generateCommand(); });
+            document.getElementById('nbt-item-hideflags').addEventListener('change', e => { nbtState.hideFlags = e.target.checked; generateCommand(); });
+
+            renderEnchantmentsList();
+            renderAttributesList();
+        }
+
+        function addEnchantment(id = 'minecraft:sharpness', lvl = 5) {
+            nbtState.enchantments.push({ id, lvl });
+            renderEnchantmentsList();
+            generateCommand();
+        }
+
+        function removeEnchantment(index) {
+            nbtState.enchantments.splice(index, 1);
+            renderEnchantmentsList();
+            generateCommand();
+        }
+
+        function renderEnchantmentsList() {
+            const list = document.getElementById('enchantments-list');
+            if (!list) return;
+            list.innerHTML = '';
+
+            if (nbtState.enchantments.length === 0) {
+                list.innerHTML = '<p class="text-xs text-mc-muted">추가된 마법 부여가 없습니다.</p>';
+                return;
+            }
+
+            nbtState.enchantments.forEach((ench, idx) => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center space-x-2';
+
+                const optionsHtml = AUTOCOMPLETE_DATA.enchants.map(e => 
+                    `<option value="${e.id}" ${e.id === ench.id ? 'selected' : ''}>${e.name}</option>`
+                ).join('');
+
+                row.innerHTML = `
+                    <select onchange="nbtState.enchantments[${idx}].id = this.value; generateCommand();" class="flex-grow bg-mc-dark border border-mc-border rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none">
+                        ${optionsHtml}
+                    </select>
+                    <input type="number" value="${ench.lvl}" min="1" max="255" onchange="nbtState.enchantments[${idx}].lvl = parseInt(this.value) || 1; generateCommand();"
+                        class="w-20 bg-mc-dark border border-mc-border rounded-lg px-2.5 py-1.5 text-xs font-mono text-white focus:outline-none" placeholder="레벨">
+                    <button type="button" onclick="removeEnchantment(${idx})" class="px-2.5 py-1.5 text-xs text-red-400 hover:bg-red-500/10 rounded-lg border border-mc-border">삭제</button>
+                `;
+                list.appendChild(row);
+            });
+        }
+
+        function addAttribute(attr = 'minecraft:generic.attack_damage', amount = 10, slot = 'mainhand') {
+            nbtState.attributes.push({ attr, amount, slot });
+            renderAttributesList();
+            generateCommand();
+        }
+
+        function removeAttribute(index) {
+            nbtState.attributes.splice(index, 1);
+            renderAttributesList();
+            generateCommand();
+        }
+
+        function renderAttributesList() {
+            const list = document.getElementById('attributes-list');
+            if (!list) return;
+            list.innerHTML = '';
+
+            if (nbtState.attributes.length === 0) {
+                list.innerHTML = '<p class="text-xs text-mc-muted">추가된 속성 수정자가 없습니다.</p>';
+                return;
+            }
+
+            nbtState.attributes.forEach((item, idx) => {
+                const row = document.createElement('div');
+                row.className = 'grid grid-cols-1 sm:grid-cols-12 gap-2 items-center';
+
+                const optionsHtml = AUTOCOMPLETE_DATA.attributes.map(a => 
+                    `<option value="${a.id}" ${a.id === item.attr ? 'selected' : ''}>${a.name}</option>`
+                ).join('');
+
+                row.innerHTML = `
+                    <select onchange="nbtState.attributes[${idx}].attr = this.value; generateCommand();" class="sm:col-span-5 bg-mc-dark border border-mc-border rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none">
+                        ${optionsHtml}
+                    </select>
+                    <input type="number" step="0.1" value="${item.amount}" onchange="nbtState.attributes[${idx}].amount = parseFloat(this.value) || 0; generateCommand();"
+                        class="sm:col-span-3 bg-mc-dark border border-mc-border rounded-lg px-2.5 py-1.5 text-xs font-mono text-white focus:outline-none" placeholder="수치">
+                    <select onchange="nbtState.attributes[${idx}].slot = this.value; generateCommand();" class="sm:col-span-3 bg-mc-dark border border-mc-border rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none">
+                        <option value="mainhand" ${item.slot === 'mainhand' ? 'selected' : ''}>주 손 (mainhand)</option>
+                        <option value="offhand" ${item.slot === 'offhand' ? 'selected' : ''}>보조 손 (offhand)</option>
+                        <option value="head" ${item.slot === 'head' ? 'selected' : ''}>머리 (head)</option>
+                        <option value="chest" ${item.slot === 'chest' ? 'selected' : ''}>갑옷 (chest)</option>
+                        <option value="legs" ${item.slot === 'legs' ? 'selected' : ''}>레깅스 (legs)</option>
+                        <option value="feet" ${item.slot === 'feet' ? 'selected' : ''}>부츠 (feet)</option>
+                    </select>
+                    <button type="button" onclick="removeAttribute(${idx})" class="sm:col-span-1 px-2 py-1.5 text-xs text-red-400 hover:bg-red-500/10 rounded-lg border border-mc-border text-center">X</button>
+                `;
+                list.appendChild(row);
+            });
+        }
+
+        // 엔티티 전용 NBT UI
+        function renderEntityNbtUI(container) {
+            const html = `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-mc-dark/60 p-4 rounded-xl border border-mc-border">
+                    <div class="space-y-1.5">
+                        <label class="block text-xs font-medium text-mc-muted">엔티티 이름 (CustomName)</label>
+                        <input type="text" id="nbt-ent-name" value="${nbtState.entityCustomName}" placeholder="예: 수호자 골렘"
+                            class="w-full bg-mc-dark border border-mc-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-mc-accent">
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label class="block text-xs font-medium text-mc-muted">체력 (Health / MaxHealth)</label>
+                        <input type="number" id="nbt-ent-health" value="${nbtState.health}" placeholder="예: 100 (기본값 유지 시 공란)"
+                            class="w-full bg-mc-dark border border-mc-border rounded-lg px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-mc-accent">
+                    </div>
+
+                    <div class="md:col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2">
+                        <label class="inline-flex items-center space-x-2 cursor-pointer">
+                            <input type="checkbox" id="nbt-ent-noai" ${nbtState.noAI ? 'checked' : ''} class="rounded bg-mc-dark border-mc-border text-mc-accent focus:ring-0">
+                            <span class="text-xs text-white">AI 비활성화 (NoAI)</span>
+                        </label>
+                        <label class="inline-flex items-center space-x-2 cursor-pointer">
+                            <input type="checkbox" id="nbt-ent-invul" ${nbtState.invulnerable ? 'checked' : ''} class="rounded bg-mc-dark border-mc-border text-mc-accent focus:ring-0">
+                            <span class="text-xs text-white">무적 (Invulnerable)</span>
+                        </label>
+                        <label class="inline-flex items-center space-x-2 cursor-pointer">
+                            <input type="checkbox" id="nbt-ent-silent" ${nbtState.silent ? 'checked' : ''} class="rounded bg-mc-dark border-mc-border text-mc-accent focus:ring-0">
+                            <span class="text-xs text-white">소리 없음 (Silent)</span>
+                        </label>
+                        <label class="inline-flex items-center space-x-2 cursor-pointer">
+                            <input type="checkbox" id="nbt-ent-glow" ${nbtState.glowing ? 'checked' : ''} class="rounded bg-mc-dark border-mc-border text-mc-accent focus:ring-0">
+                            <span class="text-xs text-white">발광 외곽선 (Glowing)</span>
+                        </label>
+                        <label class="inline-flex items-center space-x-2 cursor-pointer">
+                            <input type="checkbox" id="nbt-ent-nogravity" ${nbtState.noGravity ? 'checked' : ''} class="rounded bg-mc-dark border-mc-border text-mc-accent focus:ring-0">
+                            <span class="text-xs text-white">무중력 (NoGravity)</span>
+                        </label>
+                        <label class="inline-flex items-center space-x-2 cursor-pointer">
+                            <input type="checkbox" id="nbt-ent-persist" ${nbtState.persistenceRequired ? 'checked' : ''} class="rounded bg-mc-dark border-mc-border text-mc-accent focus:ring-0">
+                            <span class="text-xs text-white">자연 디스폰 방지</span>
+                        </label>
+                    </div>
+                </div>
+            `;
+            container.insertAdjacentHTML('beforeend', html);
+
+            document.getElementById('nbt-ent-name').addEventListener('input', e => { nbtState.entityCustomName = e.target.value; generateCommand(); });
+            document.getElementById('nbt-ent-health').addEventListener('input', e => { nbtState.health = e.target.value; generateCommand(); });
+            document.getElementById('nbt-ent-noai').addEventListener('change', e => { nbtState.noAI = e.target.checked; generateCommand(); });
+            document.getElementById('nbt-ent-invul').addEventListener('change', e => { nbtState.invulnerable = e.target.checked; generateCommand(); });
+            document.getElementById('nbt-ent-silent').addEventListener('change', e => { nbtState.silent = e.target.checked; generateCommand(); });
+            document.getElementById('nbt-ent-glow').addEventListener('change', e => { nbtState.glowing = e.target.checked; generateCommand(); });
+            document.getElementById('nbt-ent-nogravity').addEventListener('change', e => { nbtState.noGravity = e.target.checked; generateCommand(); });
+            document.getElementById('nbt-ent-persist').addEventListener('change', e => { nbtState.persistenceRequired = e.target.checked; generateCommand(); });
+        }
+
+        // 직접 SNBT 입력란
+        function renderRawSnbtUI(container) {
+            const html = `
+                <div class="bg-mc-dark/60 p-4 rounded-xl border border-mc-border space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <label class="block text-xs font-medium text-mc-muted">병합된 SNBT / 컴포넌트 데이터 (위 목록에서 클릭하거나 직접 수정)</label>
+                        <button type="button" onclick="nbtState.rawSnbt=''; document.getElementById('nbt-raw-snbt').value=''; generateCommand();" class="text-[11px] text-mc-muted hover:text-red-400">비우기</button>
+                    </div>
+                    <input type="text" id="nbt-raw-snbt" value="${nbtState.rawSnbt}" placeholder='예: CanDestroy:["minecraft:stone"], Tags:["boss_mob"]'
+                        class="w-full bg-mc-dark border border-mc-border rounded-lg px-3 py-2 text-xs font-mono text-emerald-300 focus:outline-none focus:border-mc-accent">
+                </div>
+            `;
+            container.insertAdjacentHTML('beforeend', html);
+
+            document.getElementById('nbt-raw-snbt').addEventListener('input', e => {
+                nbtState.rawSnbt = e.target.value;
+                generateCommand();
+            });
+        }
+
+        // ==========================================
+        // 4. 명령어 최종 생성 엔진
+        // ==========================================
+        function generateCommand() {
+            const cmd = COMMANDS[selectedCmdKey];
+            let finalCmd = '';
+            const f = formState;
+
+            if (!cmd) return;
+
+            if (cmd.isGeneric) {
+                finalCmd = `/${selectedCmdKey} ${f.rawArgs || ''}`;
+            } else {
+                switch (selectedCmdKey) {
+                    case 'give': {
+                        const itemNbt = buildItemNbtString();
+                        finalCmd = `/give ${f.target} ${f.item}${itemNbt} ${f.count}`;
+                        break;
+                    }
+                    case 'summon': {
+                        const nbtStr = buildEntityNbtString();
+                        finalCmd = `/summon ${f.entity} ${f.pos}${nbtStr ? ' ' + nbtStr : ''}`;
+                        break;
+                    }
+                    case 'setblock': {
+                        const raw = cleanRawSnbt(nbtState.rawSnbt);
+                        const nbtStr = raw ? `{${raw}}` : '';
+                        finalCmd = `/setblock ${f.pos} ${f.block}${nbtStr} ${f.mode}`;
+                        break;
+                    }
+                    case 'fill': {
+                        finalCmd = `/fill ${f.from} ${f.to} ${f.block} ${f.mode}`;
+                        break;
+                    }
+                    case 'effect': {
+                        if (f.action === 'clear') {
+                            finalCmd = `/effect clear ${f.target} ${f.effect}`;
+                        } else {
+                            finalCmd = `/effect give ${f.target} ${f.effect} ${f.seconds} ${f.amplifier} ${f.hideParticles}`;
+                        }
+                        break;
+                    }
+                    case 'execute': {
+                        let parts = ['/execute'];
+                        if (f.asTarget) parts.push(`as ${f.asTarget}`);
+                        if (f.atTarget) parts.push(`at ${f.atTarget}`);
+                        if (f.conditionType !== 'none' && f.conditionArg) {
+                            parts.push(`${f.conditionType} ${f.conditionArg}`);
+                        }
+                        parts.push(`run ${f.runCmd}`);
+                        finalCmd = parts.join(' ');
+                        break;
+                    }
+                    case 'data': {
+                        const raw = cleanRawSnbt(nbtState.rawSnbt);
+                        if (f.action === 'merge') {
+                            finalCmd = `/data merge ${f.targetType} ${f.target} {${raw}}`;
+                        } else {
+                            finalCmd = `/data ${f.action} ${f.targetType} ${f.target}${raw ? ' ' + raw : ''}`;
+                        }
+                        break;
+                    }
+                    case 'tp': {
+                        finalCmd = `/tp ${f.target} ${f.destination}`;
+                        break;
+                    }
+                    case 'gamemode': {
+                        finalCmd = `/gamemode ${f.mode} ${f.target}`;
+                        break;
+                    }
+                    case 'title': {
+                        if (f.location === 'clear' || f.location === 'reset') {
+                            finalCmd = `/title ${f.target} ${f.location}`;
+                        } else {
+                            const jsonText = JSON.stringify({ text: f.text, color: f.color, bold: f.bold === 'true' });
+                            finalCmd = `/title ${f.target} ${f.location} ${jsonText}`;
+                        }
+                        break;
+                    }
+                    case 'scoreboard': {
+                        if (f.category === 'objectives') {
+                            finalCmd = `/scoreboard objectives ${f.subAction} ${f.targetOrName} ${f.extra}`;
+                        } else {
+                            const act = f.subAction.includes('add') ? 'add' : f.subAction;
+                            finalCmd = `/scoreboard players ${act} ${f.targetOrName} ${f.extra}`;
+                        }
+                        break;
+                    }
+                }
+            }
+
+            const outputBox = document.getElementById('output-command');
+            if (outputBox) {
+                outputBox.value = finalCmd.trim();
+                const len = outputBox.value.length;
+                document.getElementById('char-count').textContent = `${len} 자`;
+                
+                const warningEl = document.getElementById('cmd-warning');
+                if (len > 256) {
+                    warningEl.classList.remove('hidden');
+                } else {
+                    warningEl.classList.add('hidden');
+                }
+            }
+        }
+
+        // 아이템 NBT / 컴포넌트 문자열 생성
+        function buildItemNbtString() {
+            if (syntaxMode === 'modern') {
+                let comps = [];
+
+                if (nbtState.customName) {
+                    const nameJson = JSON.stringify({ text: nbtState.customName, color: nbtState.nameColor, bold: nbtState.nameBold, italic: false });
+                    comps.push(`minecraft:custom_name='${nameJson}'`);
+                }
+                if (nbtState.lore) {
+                    const loreArr = nbtState.lore.split(',').map(line => 
+                        `'${JSON.stringify({ text: line.trim(), color: 'gray', italic: false })}'`
+                    );
+                    comps.push(`minecraft:lore=[${loreArr.join(',')}]`);
+                }
+                if (nbtState.unbreakable) {
+                    comps.push(`minecraft:unbreakable={}`);
+                }
+                if (nbtState.customModelData) {
+                    comps.push(`minecraft:custom_model_data=${parseInt(nbtState.customModelData)}`);
+                }
+                if (nbtState.enchantments.length > 0) {
+                    const enchPairs = nbtState.enchantments.map(e => `"${e.id}":${e.lvl}`);
+                    comps.push(`minecraft:enchantments={levels:{${enchPairs.join(',')}}}`);
+                }
+                if (nbtState.attributes.length > 0) {
+                    const attrArr = nbtState.attributes.map((a, idx) => 
+                        `{id:"custom_attr_${idx}",type:"${a.attr}",amount:${a.amount},operation:"add_value",slot:"${a.slot}"}`
+                    );
+                    comps.push(`minecraft:attribute_modifiers={modifiers:[${attrArr.join(',')}]}`);
+                }
+                const raw = cleanRawSnbt(nbtState.rawSnbt);
+                if (raw) {
+                    comps.push(`minecraft:custom_data={${raw}}`);
+                }
+
+                return comps.length > 0 ? `[${comps.join(',')}]` : '';
+            } else {
+                let tags = [];
+                let displayTags = [];
+
+                if (nbtState.customName) {
+                    const nameJson = JSON.stringify({ text: nbtState.customName, color: nbtState.nameColor, bold: nbtState.nameBold, italic: false });
+                    displayTags.push(`Name:'${nameJson}'`);
+                }
+                if (nbtState.lore) {
+                    const loreArr = nbtState.lore.split(',').map(line => 
+                        `'${JSON.stringify({ text: line.trim(), color: 'gray', italic: false })}'`
+                    );
+                    displayTags.push(`Lore:[${loreArr.join(',')}]`);
+                }
+                if (displayTags.length > 0) {
+                    tags.push(`display:{${displayTags.join(',')}}`);
+                }
+
+                if (nbtState.unbreakable) tags.push(`Unbreakable:1b`);
+                if (nbtState.hideFlags) tags.push(`HideFlags:127`);
+                if (nbtState.customModelData) tags.push(`CustomModelData:${parseInt(nbtState.customModelData)}`);
+
+                if (nbtState.enchantments.length > 0) {
+                    const enchArr = nbtState.enchantments.map(e => `{id:"${e.id}",lvl:${e.lvl}s}`);
+                    tags.push(`Enchantments:[${enchArr.join(',')}]`);
+                }
+
+                if (nbtState.attributes.length > 0) {
+                    const attrArr = nbtState.attributes.map((a, idx) => 
+                        `{AttributeName:"${a.attr}",Name:"${a.attr}",Amount:${a.amount},Operation:0,UUID:[I;${1000+idx},${2000+idx},${3000+idx},${4000+idx}],Slot:"${a.slot}"}`
+                    );
+                    tags.push(`AttributeModifiers:[${attrArr.join(',')}]`);
+                }
+
+                const raw = cleanRawSnbt(nbtState.rawSnbt);
+                if (raw) tags.push(raw);
+
+                return tags.length > 0 ? `{${tags.join(',')}}` : '';
+            }
+        }
+
+        // 엔티티 NBT 문자열 생성
+        function buildEntityNbtString() {
+            let tags = [];
+
+            if (nbtState.entityCustomName) {
+                const nameJson = JSON.stringify({ text: nbtState.entityCustomName });
+                tags.push(`CustomName:'${nameJson}'`);
+                tags.push(`CustomNameVisible:1b`);
+            }
+            if (nbtState.health) {
+                const hp = parseFloat(nbtState.health);
+                tags.push(`Health:${hp}f`);
+                tags.push(`Attributes:[{Name:"minecraft:generic.max_health",Base:${hp}d}]`);
+            }
+            if (nbtState.noAI) tags.push(`NoAI:1b`);
+            if (nbtState.invulnerable) tags.push(`Invulnerable:1b`);
+            if (nbtState.silent) tags.push(`Silent:1b`);
+            if (nbtState.glowing) tags.push(`Glowing:1b`);
+            if (nbtState.noGravity) tags.push(`NoGravity:1b`);
+            if (nbtState.persistenceRequired) tags.push(`PersistenceRequired:1b`);
+
+            const raw = cleanRawSnbt(nbtState.rawSnbt);
+            if (raw) tags.push(raw);
+
+            return tags.length > 0 ? `{${tags.join(',')}}` : '';
+        }
+
+        function cleanRawSnbt(str) {
+            if (!str) return '';
+            let trimmed = str.trim();
+            if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+                trimmed = trimmed.slice(1, -1).trim();
+            }
+            return trimmed;
+        }
+
+        // ==========================================
+        // 5. 프리셋, 초기화 및 유틸리티
+        // ==========================================
+        function loadPreset(presetName) {
+            resetNbtState();
+
+            if (presetName === 'god_sword') {
+                selectCommand('give');
+                formState.target = '@p';
+                formState.item = 'minecraft:netherite_sword';
+                formState.count = '1';
+
+                nbtState.customName = '파멸의 네더라이트 검';
+                nbtState.nameColor = 'gold';
+                nbtState.nameBold = true;
+                nbtState.lore = '왕국을 수호하던 전설의 무기, 모든 적을 베어낸다';
+                nbtState.unbreakable = true;
+                nbtState.enchantments = [
+                    { id: 'minecraft:sharpness', lvl: 10 },
+                    { id: 'minecraft:looting', lvl: 5 },
+                    { id: 'minecraft:fire_aspect', lvl: 2 }
+                ];
+                nbtState.attributes = [
+                    { attr: 'minecraft:generic.attack_damage', amount: 25, slot: 'mainhand' },
+                    { attr: 'minecraft:generic.movement_speed', amount: 0.05, slot: 'mainhand' }
+                ];
+
+                renderArgsForm(COMMANDS['give']);
+                renderNbtBuilder('item');
+                generateCommand();
+                showToast('전설의 네더라이트 검 프리셋이 적용되었습니다.');
+            } 
+            else if (presetName === 'boss_zombie') {
+                selectCommand('summon');
+                formState.entity = 'minecraft:zombie';
+                formState.pos = '~ ~1 ~';
+
+                nbtState.entityCustomName = '심연의 군주';
+                nbtState.health = '300';
+                nbtState.glowing = true;
+                nbtState.persistenceRequired = true;
+                nbtState.rawSnbt = 'IsBaby:0b, ArmorItems:[{},{},{},{id:"minecraft:netherite_helmet",Count:1b}]';
+
+                renderArgsForm(COMMANDS['summon']);
+                renderNbtBuilder('entity');
+                generateCommand();
+                showToast('커스텀 보스 좀비 프리셋이 적용되었습니다.');
+            }
+            else if (presetName === 'speed_effect') {
+                selectCommand('effect');
+                formState.action = 'give';
+                formState.target = '@a';
+                formState.effect = 'minecraft:speed';
+                formState.seconds = 'infinite';
+                formState.amplifier = '2';
+                formState.hideParticles = 'true';
+
+                renderArgsForm(COMMANDS['effect']);
+                generateCommand();
+                showToast('무한 신속 버프 프리셋이 적용되었습니다.');
+            }
+        }
+
+        function resetNbtState() {
+            nbtState = {
+                customName: '',
+                nameColor: 'gold',
+                nameBold: false,
+                lore: '',
+                unbreakable: false,
+                hideFlags: false,
+                customModelData: '',
+                enchantments: [],
+                attributes: [],
+                entityCustomName: '',
+                customNameVisible: true,
+                noAI: false,
+                silent: false,
+                invulnerable: false,
+                glowing: false,
+                persistenceRequired: true,
+                noGravity: false,
+                health: '',
+                rawSnbt: ''
+            };
+        }
+
+        function resetCurrentForm() {
+            resetNbtState();
+            selectCommand(selectedCmdKey);
+            showToast('현재 명령어 설정이 초기화되었습니다.');
+        }
+
+        function copyCommand() {
+            const outputBox = document.getElementById('output-command');
+            outputBox.select();
+            outputBox.setSelectionRange(0, 99999);
+
+            try {
+                document.execCommand('copy');
+                showToast('명령어가 클립보드에 복사되었습니다.');
+            } catch (err) {
+                showToast('복사에 실패했습니다. 직접 선택하여 복사해주세요.');
+            }
+            window.getSelection().removeAllRanges();
+        }
+
+        function showToast(message) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'bg-mc-panel border border-mc-accent text-white px-4 py-2.5 rounded-lg shadow-xl text-xs font-medium flex items-center space-x-2 transform transition-all duration-300 translate-y-2 opacity-0';
+            toast.innerHTML = `
+                <span class="w-2 h-2 rounded-full bg-mc-accent"></span>
+                <span>${message}</span>
+            `;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2500);
+        }
+
+        // ==========================================
+        // 6. 전체 명령어 및 NBT 사전 모달 제어
+        // ==========================================
+        let currentRefTab = 'nbt';
+
+        function openReferenceModal() {
+            document.getElementById('reference-modal').classList.remove('hidden');
+            renderReferenceContent();
+        }
+
+        function closeReferenceModal() {
+            document.getElementById('reference-modal').classList.add('hidden');
+        }
+
+        function switchRefTab(tab) {
+            currentRefTab = tab;
+            const tabNbt = document.getElementById('tab-nbt-ref');
+            const tabCmd = document.getElementById('tab-cmd-ref');
+
+            if (tab === 'nbt') {
+                tabNbt.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-mc-accent text-white';
+                tabCmd.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-mc-dark text-mc-muted hover:text-white border border-mc-border';
+            } else {
+                tabCmd.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-mc-accent text-white';
+                tabNbt.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-mc-dark text-mc-muted hover:text-white border border-mc-border';
+            }
+            renderReferenceContent();
+        }
+
+        function renderReferenceContent() {
+            const body = document.getElementById('ref-modal-body');
+            const query = document.getElementById('ref-search').value.toLowerCase();
+            body.innerHTML = '';
+
+            if (currentRefTab === 'nbt') {
+                NBT_REFERENCE_DATA.forEach(group => {
+                    const filtered = group.items.filter(i => 
+                        i.tag.toLowerCase().includes(query) || 
+                        i.modern.toLowerCase().includes(query) || 
+                        i.desc.toLowerCase().includes(query)
+                    );
+                    if (filtered.length === 0) return;
+
+                    const section = document.createElement('div');
+                    section.className = 'space-y-2';
+                    section.innerHTML = `<h3 class="text-sm font-bold text-mc-accent border-b border-mc-border pb-1.5">${group.category}</h3>`;
+
+                    const grid = document.createElement('div');
+                    grid.className = 'grid grid-cols-1 md:grid-cols-2 gap-3';
+
+                    filtered.forEach(item => {
+                        const codeToUse = syntaxMode === 'modern' ? item.modern : item.tag;
+                        const card = document.createElement('div');
+                        card.className = 'bg-mc-dark border border-mc-border hover:border-mc-accent/60 rounded-xl p-3 transition-colors flex flex-col justify-between space-y-2';
+
+                        const topRow = document.createElement('div');
+                        topRow.className = 'flex items-start justify-between gap-2';
+
+                        const codeEl = document.createElement('code');
+                        codeEl.className = 'text-xs font-mono text-emerald-400 break-all';
+                        codeEl.textContent = codeToUse;
+
+                        const btnGroup = document.createElement('div');
+                        btnGroup.className = 'flex items-center space-x-1 shrink-0';
+
+                        const mergeBtn = document.createElement('button');
+                        mergeBtn.type = 'button';
+                        mergeBtn.className = 'px-2 py-1 text-[11px] bg-mc-accent/20 hover:bg-mc-accent text-mc-accent hover:text-white rounded border border-mc-accent/40 transition-colors';
+                        mergeBtn.title = '현재 편집기의 SNBT 입력칸에 추가';
+                        mergeBtn.textContent = '+ 병합';
+                        mergeBtn.addEventListener('click', () => appendSnippetToBuilder(codeToUse));
+
+                        const copyBtn = document.createElement('button');
+                        copyBtn.type = 'button';
+                        copyBtn.className = 'px-2 py-1 text-[11px] bg-mc-panel hover:bg-mc-border text-white rounded border border-mc-border';
+                        copyBtn.textContent = '복사';
+                        copyBtn.addEventListener('click', () => copySnippet(codeToUse));
+
+                        btnGroup.appendChild(mergeBtn);
+                        btnGroup.appendChild(copyBtn);
+                        topRow.appendChild(codeEl);
+                        topRow.appendChild(btnGroup);
+
+                        const descEl = document.createElement('p');
+                        descEl.className = 'text-xs text-mc-muted mt-1.5';
+                        descEl.textContent = item.desc;
+
+                        const innerWrap = document.createElement('div');
+                        innerWrap.appendChild(topRow);
+                        innerWrap.appendChild(descEl);
+
+                        card.appendChild(innerWrap);
+                        grid.appendChild(card);
+                    });
+
+                    section.appendChild(grid);
+                    body.appendChild(section);
+                });
+            } else {
+                const tableWrap = document.createElement('div');
+                tableWrap.className = 'space-y-2';
+
+                Object.keys(COMMANDS).forEach(key => {
+                    const cmd = COMMANDS[key];
+                    if (query && !cmd.name.toLowerCase().includes(query) && !cmd.desc.toLowerCase().includes(query) && !cmd.syntax.toLowerCase().includes(query)) {
+                        return;
+                    }
+
+                    const row = document.createElement('div');
+                    row.className = 'bg-mc-dark border border-mc-border rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+                    row.innerHTML = `
+                        <div class="space-y-1">
+                            <div class="flex items-center space-x-2">
+                                <span class="font-mono text-sm font-bold text-mc-accent">${cmd.name}</span>
+                                <code class="text-xs font-mono text-mc-muted bg-mc-panel px-2 py-0.5 rounded border border-mc-border">${cmd.syntax}</code>
+                            </div>
+                            <p class="text-xs text-mc-text">${cmd.desc}</p>
+                        </div>
+                        <button onclick="selectCommand('${key}'); closeReferenceModal();" class="shrink-0 px-3 py-1.5 text-xs font-medium bg-mc-panel hover:bg-mc-accent hover:text-white text-mc-text rounded-lg border border-mc-border transition-colors">
+                            빌더에서 열기
+                        </button>
+                    `;
+                    tableWrap.appendChild(row);
+                });
+
+                body.appendChild(tableWrap);
+            }
+        }
+
+        function copySnippet(text) {
+            const temp = document.createElement('textarea');
+            temp.value = text;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+            showToast('NBT 태그 스니펫이 복사되었습니다.');
+        }
+
+        function appendSnippetToBuilder(text) {
+            const current = cleanRawSnbt(nbtState.rawSnbt);
+            nbtState.rawSnbt = current ? `${current}, ${text}` : text;
+            
+            const rawInput = document.getElementById('nbt-raw-snbt');
+            if (rawInput) {
+                rawInput.value = nbtState.rawSnbt;
+            }
+            generateCommand();
+            showToast('현재 명령어의 SNBT 필드에 태그가 병합되었습니다.');
+        }
+    </script>
+</body>
+</html>
